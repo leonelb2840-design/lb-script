@@ -75,8 +75,8 @@ try {
     },
     {
       name: 'Wikitext con encabezados correctos',
-      pass: wikitext.includes('===') && !wikitext.includes('== Impostor =='),
-      expected: 'Usa === (H3) en lugar de =='
+      pass: wikitext.includes('=== Impostor ==='),
+      expected: 'Usa === (H3) para el título'
     },
     {
       name: 'Clase CSS sanitizada',
