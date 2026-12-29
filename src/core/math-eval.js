@@ -109,10 +109,11 @@ export function evaluateMath(expr) {
       return FUNCIONES[token.toLowerCase()](...args);
     }
 
-    // Constante
-    if (CONSTANTES[token.toUpperCase()]) {
+   // Constante
+    const valorConstante = CONSTANTES[token] || CONSTANTES[token.toUpperCase()];
+    if (valorConstante !== undefined) {
       pos++;
-      return CONSTANTES[token.toUpperCase()];
+      return valorConstante;
     }
 
     throw new Error(`Token desconocido o inválido: "${token}"`);
