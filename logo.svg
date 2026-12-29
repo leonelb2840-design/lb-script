@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <!-- Fondo circular con gradiente -->
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#667eea;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#764ba2;stop-opacity:1" />
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  
+  <!-- Círculo de fondo -->
+  <circle cx="100" cy="100" r="90" fill="url(#bgGradient)" filter="url(#shadow)"/>
+  
+  <!-- Llave izquierda { -->
+  <path d="M 45 60 Q 35 60 35 70 L 35 85 Q 35 95 25 100 Q 35 105 35 115 L 35 130 Q 35 140 45 140" 
+        fill="none" stroke="#ffffff" stroke-width="4" opacity="0.9"/>
+  
+  <!-- Llave derecha } -->
+  <path d="M 155 60 Q 165 60 165 70 L 165 85 Q 165 95 175 100 Q 165 105 165 115 L 165 130 Q 165 140 155 140" 
+        fill="none" stroke="#ffffff" stroke-width="4" opacity="0.9"/>
+  
+  <!-- Texto "LB" perfectamente centrado -->
+  <text x="100" y="115" font-family="Arial, sans-serif" font-size="56" font-weight="bold" fill="#ffffff" text-anchor="middle" dominant-baseline="middle">LB</text>
+  
+  <!-- Pequeño punto decorativo (simboliza un placeholder {{ }}) -->
+  <circle cx="100" cy="145" r="3" fill="#ffffff" opacity="0.6"/>
+</svg>
