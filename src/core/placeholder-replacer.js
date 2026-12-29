@@ -50,8 +50,8 @@ if (!inner.trim()) return match;
     if (keyPath.includes('.')) {
       const [block, key] = keyPath.split('.');
       
-      if (resolvedData[block] && resolvedData[block][key] !== undefined) {
-        return resolvedData[block][key];
+      if (resolvedData[block] && resolvedData[block][key] !== undefined && resolvedData[block][key] !== null) {
+return resolvedData[block][key];
       }
       
       // Si no existe, usar fallback o dejar el placeholder original
