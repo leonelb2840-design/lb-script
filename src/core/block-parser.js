@@ -45,9 +45,21 @@ export function parseBlocks(blocks, tokens) {
         break;
 
       case 'seccion':
+        // Regla 1.11: Nombre opcional
         const seccionContent = block.content.replace(/^\{\s*/, '').replace(/\s*\}$/, '');
+        let seccionName = block.name || `seccion_${ast.secciones.length + 1}`;
+        
+        // Detectar nombres duplicados
+        if (block.name) {
+          const duplicado = ast.secciones.find(s => s.name === block.name);
+          if (duplicado) {
+            console.warn(`[LB Script] Warning: Sección duplicada "${block.name}". Renombrando a "${block.name}_2"`);
+            seccionName = `${block.name}_2`;
+          }
+        }
+        
         ast.secciones.push({
-          name: block.name || `seccion_${ast.secciones.length + 1}`,
+          name: seccionName,
           content: seccionContent
         });
         break;
