@@ -12,23 +12,18 @@ export function parseMarkdown(text) {
   const processedLines = lines.map(line => {
     let l = line;
 
-    // Encabezados (bloque completo, no llevan <br> al final)
-    if (l.match(/^###\s+(.+)$/)) return `<h3>${l.replace(/^###\s+/, '')}</h3>`;
-    if (l.match(/^##\s+(.+)$/)) return `<h2>${l.replace(/^##\s+/, '')}</h2>`;
-    if (l.match(/^#\s+(.+)$/)) return `<h1>${l.replace(/^#\s+/, '')}</h1>`;
-
-    // Ignorar líneas vacías
-    if (l.trim() === '') return '';
-
-    // 2. Negrita y Cursiva
+    // 1. Primero aplicar formato inline (negrita, cursiva, enlaces)
     l = l.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
     l = l.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     l = l.replace(/\*(.+?)\*/g, '<em>$1</em>');
-
-    // 3. Enlaces [texto](url)
     l = l.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 
-    // 4. Añadir <br> al final de líneas de texto normal
+    // 2. Luego verificar si es encabezado (ya con formato aplicado)
+    if (l.match(/^###\s+(.+)$/)) return `<h3>${l.replace(/^###\s+/, '')}</h3>`;
+    if (l.match(/^##\s+(.+)$/)) return `<h2>${l.replace(/^##\s+/, '')}</h2>`;
+    if (l.match(/^#\s+(.+)$/)) return `<h1>${l.replace(/^#\s+/, '')}</h1>`;
+    if (l.trim() === '') return '';
+
     return l + '<br>';
   });
 
