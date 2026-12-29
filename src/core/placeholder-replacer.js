@@ -1,0 +1,62 @@
+/**
+ * placeholder-replacer.js - Reemplaza placeholders con valores reales
+ * Fase 3: Renderizador Dual
+ */
+
+/**
+ * Reemplaza todos los placeholders en un string de contenido.
+ * @param {string} content - El contenido crudo de la sección
+ * @param {Object} resolvedData - Datos resueltos de la Fase 2 ({ dato, mate })
+ * @param {Object} ast - El AST completo (para acceder a i18n)
+ * @param {Object} config - Configuración del archivo (para saber el idioma)
+ * @returns {string} - El contenido con los valores inyectados
+ */
+export function replacePlaceholders(content, resolvedData, ast, config) {
+  if (!content) return '';
+
+  // 1. Manejar escaping: {{{ texto }}} se convierte en {{ texto }}
+  content = content.replace(/\{\{\{\s*(.*?)\s*\}\}\}/g, '{{$1}}');
+
+  // 2. Reemplazo principal de placeholders {{ ... }}
+  return content.replace(/\{\{\s*(.*?)\s*\}\}/g, (match, inner) => {
+    let keyPath = inner;
+    let fallback = null;
+
+    // Soporte para fallback: {{ bloque.key ?? "valor" }}
+    if (inner.includes('??')) {
+      const parts = inner.split('??');
+      keyPath = parts[0].trim();
+      fallback = parts[1].trim().replace(/^["']|["']$/g, ''); // Quitar comillas
+    }
+
+    // A. Funciones de traducción: {{ t("clave") }}
+    if (keyPath.startsWith('t(') && keyPath.endsWith(')')) {
+      const tKey = keyPath.slice(2, -1).replace(/^["']|["']$/g, '');
+      const lang = config?.idioma || 'es';
+      const translation = ast?.i18n?.[lang]?.[tKey];
+      return translation !== undefined ? translation : tKey;
+    }
+
+    // B. Funciones de fecha/hora
+    const now = new Date();
+    if (keyPath === 'fecha()') return now.toLocaleDateString();
+    if (keyPath === 'hora()') return now.toLocaleTimeString();
+    if (keyPath === 'anio()') return now.getFullYear().toString();
+
+    // C. Regla del Punto: Solo resolver si hay un punto (ej: mate.vida)
+    // Esto protege las plantillas de MediaWiki como {{ Infobox }}
+    if (keyPath.includes('.')) {
+      const [block, key] = keyPath.split('.');
+      
+      if (resolvedData[block] && resolvedData[block][key] !== undefined) {
+        return resolvedData[block][key];
+      }
+      
+      // Si no existe, usar fallback o dejar el placeholder original
+      return fallback !== null ? fallback : match;
+    }
+
+    // D. Sin punto: No es un dato de LB Script, dejar intacto (MediaWiki)
+    return match;
+  });
+}
