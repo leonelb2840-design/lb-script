@@ -22,7 +22,11 @@ export function render(ast, resolvedData, config, format = 'html') {
 
   // 1. Inyectar estilos si existen y el formato es HTML
   if (format === 'html' && ast.estilos && ast.estilos.length > 0) {
-    output += `<style>\n${ast.estilos.join('\n')}\n</style>\n\n`;
+    // Resolver placeholders en los estilos
+    const estilosResueltos = ast.estilos.map(estilo => 
+      replacePlaceholders(estilo, resolvedData, ast, config)
+    );
+    output += `<style>\n${estilosResueltos.join('\n')}\n</style>\n\n`;
   }
 
   // 2. Procesar cada sección
