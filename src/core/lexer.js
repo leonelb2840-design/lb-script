@@ -58,7 +58,7 @@ export function lex(rawText, tokens) {
         }
 
         // El contenido es lo que está DENTRO de las llaves
-        const content = rawText.substring(braceStart + 1, braceEnd - 1).trim();
+        const content = rawText.substring(braceStart, braceEnd).trim();
 
         // 5. Extraer el nombre del bloque si existe (ej: @seccion "factura")
         let blockName = null;
