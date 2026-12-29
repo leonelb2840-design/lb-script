@@ -1,17 +1,25 @@
 /**
- * block-parser.js - Organiza los bloques en un AST estructurado
+ * block-parser.js - Convierte bloques crudos en AST
  * Fase 1: Núcleo del Parser
  */
 
 /**
- * Procesa todos los bloques (excepto @config) y genera el AST final.
- * @param {Array} blocks - Array de bloques generados por el lexer
- * @param {Object} tokens - Tokens finales (con personalización aplicada)
- * @returns {Object} - AST con todos los bloques organizados
+ * Helper para parsear contenido como objeto JSON.
+ * Como el lexer ya quitó las llaves externas { }, las agregamos aquí.
  */
+function parseJSON(content, blockType) {
+  try {
+    // ✅ CORRECCIÓN: Envolver en {} para que "clave": "valor" sea {"clave": "valor"}
+    const jsonString = `{${content}}`;
+    return JSON.parse(jsonString);
+  } catch (error) {
+    throw new Error(`[LB Script] Error en @${blockType}: JSON inválido. ${error.message}`);
+  }
+}
+
 export function parseBlocks(blocks, tokens) {
   const ast = {
-    meta: null,
+    meta: {},
     mate: {},
     dato: {},
     i18n: null,
@@ -20,33 +28,29 @@ export function parseBlocks(blocks, tokens) {
   };
 
   for (const block of blocks) {
-    // Saltar el bloque @config (ya fue procesado por config-parser.js)
-    if (block.type === 'config') continue;
-
     switch (block.type) {
       case 'meta':
-        ast.meta = parseJSON(block.content, block.type);
+        ast.meta = parseJSON(block.content, 'meta');
         break;
 
       case 'mate':
-        // Regla 1.1: Bloques duplicados se fusionan
-        const mateData = parseJSON(block.content, block.type);
+        // Fusionar múltiples bloques @mate si existen
+        const mateData = parseJSON(block.content, 'mate');
         Object.assign(ast.mate, mateData);
         break;
 
       case 'dato':
-        // Regla 1.1: Bloques duplicados se fusionan
-        const datoData = parseJSON(block.content, block.type);
+        // Fusionar múltiples bloques @dato si existen
+        const datoData = parseJSON(block.content, 'dato');
         Object.assign(ast.dato, datoData);
         break;
 
       case 'i18n':
-        // Fusionar múltiples bloques @i18n
-        const i18nData = parseJSON(block.content, block.type);
+        // Fusionar múltiples bloques @i18n (Bug #23)
+        const i18nData = parseJSON(block.content, 'i18n');
         if (!ast.i18n) {
           ast.i18n = i18nData;
         } else {
-          // Fusionar idiomas
           for (const lang in i18nData) {
             if (!ast.i18n[lang]) {
               ast.i18n[lang] = i18nData[lang];
@@ -58,11 +62,10 @@ export function parseBlocks(blocks, tokens) {
         break;
 
       case 'seccion':
-        // Regla 1.11: Nombre opcional
-        const seccionContent = block.content.replace(/^\{\s*/, '').replace(/\s*\}$/, '');
+      case 'section':
+        // Regla 1.11: Nombre opcional y detección de duplicados (Bug #13)
         let seccionName = block.name || `seccion_${ast.secciones.length + 1}`;
         
-        // Detectar nombres duplicados
         if (block.name) {
           const duplicado = ast.secciones.find(s => s.name === block.name);
           if (duplicado) {
@@ -73,33 +76,24 @@ export function parseBlocks(blocks, tokens) {
         
         ast.secciones.push({
           name: seccionName,
-          content: seccionContent
+          content: block.content
         });
         break;
 
       case 'estilo':
-        const estiloContent = block.content.replace(/^\{\s*/, '').replace(/\s*\}$/, '');
-        ast.estilos.push(estiloContent);
+      case 'style':
+        // Agregar estilos como strings (se procesarán en el renderer)
+        ast.estilos.push(block.content);
+        break;
+
+      case 'config':
+        // Ya fue procesado por config-parser.js, lo ignoramos aquí
         break;
 
       default:
-        console.warn(`[LB Script] Bloque de tipo desconocido ignorado: ${block.type}`);
+        console.warn(`[LB Script] Bloque desconocido ignorado: @${block.type}`);
     }
   }
 
   return ast;
-}
-
-/**
- * Helper para parsear contenido JSON con manejo de errores.
- * @param {string} content - Contenido del bloque
- * @param {string} blockType - Tipo de bloque (para mensajes de error)
- * @returns {Object} - Objeto parseado
- */
-function parseJSON(content, blockType) {
-  try {
-    return JSON.parse(content);
-  } catch (error) {
-    throw new Error(`[LB Script] Error en @${blockType}: JSON inválido. ${error.message}`);
-  }
 }
