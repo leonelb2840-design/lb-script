@@ -26,7 +26,8 @@ Los archivos `.lbsc` se componen de bloques iniciados por un símbolo (por defec
 ```
 
 ## 3. Reglas de Legibilidad y Personalización
-El usuario puede cambiar la sintaxis en `@config`, pero debe cumplir estas reglas:
+## 3. Reglas de Legibilidad y Personalización
+La personalización es **libre pero acotada**. El usuario puede cambiar la sintaxis en `@config` siempre que cumpla estas reglas para evitar código incomprensible:
 1. **Símbolo de bloque:** Un solo carácter no alfanumérico (ej. `@`, `#`, `!`, `~`, `$`).
 2. **Placeholders:** Pares simétricos de 1-2 caracteres (ej. `{{ }}`, `<< >>`, `[[]]`).
 3. **Operador de expresión:** Debe terminar con espacio (ej. `= `, `calc `).
