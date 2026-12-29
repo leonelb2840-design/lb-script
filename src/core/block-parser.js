@@ -41,7 +41,20 @@ export function parseBlocks(blocks, tokens) {
         break;
 
       case 'i18n':
-        ast.i18n = parseJSON(block.content, block.type);
+        // Fusionar múltiples bloques @i18n
+        const i18nData = parseJSON(block.content, block.type);
+        if (!ast.i18n) {
+          ast.i18n = i18nData;
+        } else {
+          // Fusionar idiomas
+          for (const lang in i18nData) {
+            if (!ast.i18n[lang]) {
+              ast.i18n[lang] = i18nData[lang];
+            } else {
+              Object.assign(ast.i18n[lang], i18nData[lang]);
+            }
+          }
+        }
         break;
 
       case 'seccion':
