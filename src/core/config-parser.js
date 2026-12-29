@@ -11,11 +11,9 @@ import { mergeTokens, DEFAULT_TOKENS } from './tokens.js';
  * @returns {Object} - { tokens: Object, config: Object }
  */
 export function parseConfig(blocks) {
-  // 1. Buscar el bloque de configuración
-  const configBlock = blocks.find(block => block.type === 'config');
-
-  // 2. Si no hay @config, devolvemos los tokens por defecto
-  if (!configBlock) {
+  
+  const configBlocks = blocks.filter(block => block.type === 'config');
+  if (configBlocks.length === 0) {
     return {
       tokens: DEFAULT_TOKENS,
       config: {}
