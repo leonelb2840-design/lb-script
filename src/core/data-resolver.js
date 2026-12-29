@@ -50,13 +50,15 @@ export function resolveData(ast) {
       let expr = rawValue.substring(2);
 
       // 1. Reemplazar placeholders explícitos {{ bloque.key }}
-      expr = expr.replace(/\{\{\s*(mate|dato)\.([\p{L}\p{N}_π]+)\s*\}\}/gu, (match, b, k) => {        const val = resolveKey(b, k, depth + 1);
+      expr = expr.replace(/\{\{\s*(mate|dato)\.([\p{L}\p{N}_π]+)\s*\}\}/gu, (match, b, k) => {
+        const val = resolveKey(b, k, depth + 1);
         if (typeof val !== 'number') throw new Error(`[LB Script] Valor no numérico en "${b}.${k}"`);
         return val;
       });
 
       // 2. Reemplazar referencias directas (estilo Excel)
-      expr = expr.replace(/\b([\p{L}_π][\p{L}\p{N}_π]*)\b/gu, (match, word) => {        if (!isNaN(parseFloat(word))) return word;
+      expr = expr.replace(/\b([\p{L}_π][\p{L}\p{N}_π]*)\b/gu, (match, word) => {
+        if (!isNaN(parseFloat(word))) return word;
         if (ast.mate && word in ast.mate && word !== key) {
           const val = resolveKey('mate', word, depth + 1);
           return typeof val === 'number' ? val : match;
