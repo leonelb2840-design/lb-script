@@ -50,8 +50,7 @@ export function resolveData(ast) {
       let expr = rawValue.substring(2);
 
       // 1. Reemplazar placeholders explícitos {{ bloque.key }}
-      expr = expr.replace(/\{\{\s*(mate|dato)\.([a-zA-Z0-9_π]+)\s*\}\}/g, (match, b, k) => {
-        const val = resolveKey(b, k, depth + 1);
+      expr = expr.replace(/\{\{\s*(mate|dato)\.([\p{L}\p{N}_π]+)\s*\}\}/gu, (match, b, k) => {        const val = resolveKey(b, k, depth + 1);
         if (typeof val !== 'number') throw new Error(`[LB Script] Valor no numérico en "${b}.${k}"`);
         return val;
       });
