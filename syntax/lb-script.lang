@@ -1,0 +1,67 @@
+{
+  "name": "LB Script",
+  "fileExtensions": ["lbsc"],
+  "scopes": {
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.block",
+          "match": "@(config|meta|mate|dato|i18n|seccion|section|estilo|style|import)"
+        }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.double",
+          "match": "\"(?:[^\"\\\\]|\\\\.)*\""
+        }
+      ]
+    },
+    "number": {
+      "patterns": [
+        {
+          "name": "constant.numeric",
+          "match": "\\b\\d+(\\.\\d+)?\\b"
+        }
+      ]
+    },
+    "placeholder": {
+      "patterns": [
+        {
+          "name": "variable.other.placeholder",
+          "match": "\\{\\{[^}]+\\}\\}"
+        }
+      ]
+    },
+    "color": {
+      "patterns": [
+        {
+          "name": "constant.other.color",
+          "match": "#[0-9a-fA-F]{3}\\b|#[0-9a-fA-F]{6}\\b"
+        }
+      ]
+    },
+    "operator": {
+      "patterns": [
+        {
+          "name": "keyword.operator",
+          "match": "[+\\-*/^=]"
+        }
+      ]
+    }
+  }
+}
