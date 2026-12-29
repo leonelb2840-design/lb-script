@@ -1,6 +1,52 @@
 {
   "name": "lb-script",
   "version": "1.0.0",
+  "description": "Lenguaje de configuración ligero y seguro para generar HTML, Wikitext, XML y SVG dinámicos",
   "type": "module",
-  "description": "LB Script Compact Parser"
+  "main": "src/index.js",
+  "browser": "lb-sc.js",
+  "bin": {
+    "lb-script": "./cli.js"
+  },
+  "scripts": {
+    "test": "node test.js && node test-cli.js",
+    "build": "echo 'Para navegador, usa lb-sc.js directamente'",
+    "release:patch": "npm version patch -m 'chore: release v%s' && npm publish",
+    "release:minor": "npm version minor -m 'feat: release v%s' && npm publish",
+    "release:major": "npm version major -m 'BREAKING CHANGE: release v%s' && npm publish"
+  },
+  "keywords": [
+    "language",
+    "configuration",
+    "parser",
+    "html",
+    "wikitext",
+    "mediawiki",
+    "xml",
+    "svg",
+    "template",
+    "dynamic",
+    "browser",
+    "library"
+  ],
+  "author": "leonelb2840-design",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://codeberg.org/leonelb2840-design/lb-script"
+  },
+  "bugs": {
+    "url": "https://codeberg.org/leonelb2840-design/lb-script/issues"
+  },
+  "homepage": "https://codeberg.org/leonelb2840-design/lb-script#readme",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "src/",
+    "lb-sc.js",
+    "cli.js",
+    "README.md",
+    "LICENSE"
+  ]
 }
