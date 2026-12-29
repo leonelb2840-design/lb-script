@@ -105,8 +105,19 @@ export function evaluateMath(expr) {
         }
       }
       if (tokens[pos] !== ')') throw new Error("Falta ')' en función");
-      pos++; 
-      return FUNCIONES[token.toLowerCase()](...args);
+      pos++;
+      const funcName = token.toLowerCase();
+      if (funcName === 'sqrt' && args.length !== 1) {
+        throw new Error(`sqrt() requiere 1 argumento, recibió ${args.length}`);
+      }
+      if ((funcName === 'min' || funcName === 'max') && args.length < 2) {
+        throw new Error(`${funcName}() requiere al menos 2 argumentos, recibió ${args.length}`);
+      }
+      if (funcName === 'pow' && args.length !== 2) {
+        throw new Error(`pow() requiere 2 argumentos, recibió ${args.length}`);
+      }
+      
+      return FUNCIONES[funcName](...args); 
     }
 
    // Constante
