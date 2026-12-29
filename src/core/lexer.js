@@ -1,89 +1,104 @@
 /**
- * lexer.js - Divide el texto crudo en bloques lógicos
- * Fase 1: Núcleo del Parser
+ * lexer.js - Divide el texto en bloques crudos
+ * Fase 1: Núcleo del Parser (Actualizado para Bugs #1, #8, #16)
  */
+
+import { DEFAULT_TOKENS } from './tokens.js';
 
 /**
- * Analiza el texto crudo y extrae los bloques.
- * @param {string} rawText - El contenido completo del archivo .lbsc
- * @param {Object} tokens - Los tokens (símbolos y palabras clave)
- * @returns {Array} - Array de objetos con los bloques encontrados
+ * Extrae la configuración personalizada (si existe) para saber qué símbolo usar.
  */
-export function lex(rawText, tokens) {
+function getCustomSymbol(text) {
+  const match = text.match(/@config\s*\{([^}]+)\}/);
+  if (match) {
+    try {
+      const config = JSON.parse(`{${match[1]}}`);
+      if (config.simbolo && typeof config.simbolo === 'string' && config.simbolo.length === 1) {
+        return config.simbolo;
+      }
+    } catch (e) {
+      // Si el JSON es inválido, se manejará más tarde. Usamos el default por ahora.
+    }
+  }
+  return DEFAULT_TOKENS.simbolo;
+}
+
+/**
+ * Lexer robusto que ignora llaves y símbolos dentro de strings JSON.
+ */
+export function lex(text, tokens = DEFAULT_TOKENS) {
   const blocks = [];
-  const blockSymbol = tokens.symbols.bloque; // Por defecto '@'
+  const symbol = tokens.simbolo;
+  
+  // Regex para encontrar el inicio de un bloque: @palabra {
+  // Usamos \p{L} para soportar tildes y ñ en las keywords si el usuario las personaliza
+  const blockStartRegex = new RegExp(`\\${symbol}([\\p{L}]+)\\s*\\{`, 'u');
   
   let currentIndex = 0;
-  const textLength = rawText.length;
 
-  while (currentIndex < textLength) {
-    // 1. Buscar el símbolo de bloque
-    const symbolIndex = rawText.indexOf(blockSymbol, currentIndex);
+  while (currentIndex < text.length) {
+    // Buscamos el siguiente bloque desde la posición actual
+    const searchArea = text.substring(currentIndex);
+    const match = searchArea.match(blockStartRegex);
 
-    if (symbolIndex === -1) break; // No hay más bloques
-
-    // 2. Extraer la palabra clave después del símbolo
-    let keywordStart = symbolIndex + blockSymbol.length;
-    let keywordEnd = keywordStart;
-
-    // Avanzar hasta encontrar un espacio, salto de línea, comilla o llave
-    while (keywordEnd < textLength && !/[\s{"']/.test(rawText[keywordEnd])) {
-      keywordEnd++;
+    if (!match) {
+      // No hay más bloques, terminamos
+      break;
     }
 
-    const rawKeyword = rawText.substring(keywordStart, keywordEnd).toLowerCase();
+    const blockType = match[1].toLowerCase();
+    const startIndex = currentIndex + match.index;
+    const contentStart = startIndex + match[0].length;
 
-    // 3. Identificar el tipo de bloque usando los tokens
-    let blockType = null;
-    for (const [type, variations] of Object.entries(tokens.keywords)) {
-      if (variations.includes(rawKeyword)) {
-        blockType = type;
-        break;
+    // Ahora debemos encontrar la llave de cierre '}' que corresponda,
+    // ignorando las que estén dentro de strings "".
+    let braceCount = 1;
+    let i = contentStart;
+    let inString = false;
+
+    while (i < text.length && braceCount > 0) {
+      const char = text[i];
+      const prevChar = i > 0 ? text[i - 1] : '';
+
+      // Detectar inicio/fin de string (ignorando comillas escapadas \")
+      if (char === '"' && prevChar !== '\\') {
+        inString = !inString;
       }
+
+      if (!inString) {
+        if (char === '{') braceCount++;
+        if (char === '}') braceCount--;
+      }
+      i++;
     }
 
-    if (blockType) {
-      // 4. Encontrar el contenido entre llaves { ... }
-      // Manejamos llaves anidadas (crucial para JSON)
-      const braceStart = rawText.indexOf('{', keywordEnd);
+    const contentEnd = i - 1; // La posición de la llave de cierre
+    const content = text.substring(contentStart, contentEnd).trim();
 
-      if (braceStart !== -1) {
-        let braceCount = 1;
-        let braceEnd = braceStart + 1;
-
-        while (braceEnd < textLength && braceCount > 0) {
-          if (rawText[braceEnd] === '{') braceCount++;
-          if (rawText[braceEnd] === '}') braceCount--;
-          braceEnd++;
-        }
-
-        // El contenido es lo que está DENTRO de las llaves
-        const content = rawText.substring(braceStart, braceEnd).trim();
-
-        // 5. Extraer el nombre del bloque si existe (ej: @seccion "factura")
-        let blockName = null;
-        const nameMatch = rawText.substring(keywordEnd, braceStart).match(/"([^"]+)"/);
-        if (nameMatch) {
-          blockName = nameMatch[1];
-        }
-
-        // Guardar el bloque estructurado
-        blocks.push({
-          type: blockType,
-          name: blockName,
-          content: content,
-          raw: rawText.substring(symbolIndex, braceEnd)
-        });
-
-        currentIndex = braceEnd; // Avanzar al final de este bloque
+    // Extraer nombre opcional para @seccion (ej: @seccion "nombre" { ... })
+    let name = null;
+    let finalContent = content;
+    
+    if (blockType === 'seccion' || blockType === 'section') {
+      const nameMatch = content.match(/^"([^"]+)"\s*\{(.*)\}$/s);
+      if (nameMatch) {
+        name = nameMatch[1];
+        finalContent = nameMatch[2].trim();
       } else {
-        // Bloque sin llaves (lo saltamos)
-        currentIndex = keywordEnd;
+        // Si no tiene nombre, el contenido es todo
+        finalContent = content;
       }
-    } else {
-      // El símbolo estaba ahí pero no es una palabra clave (ej. un email)
-      currentIndex = symbolIndex + 1;
     }
+
+    blocks.push({
+      type: blockType,
+      name: name,
+      content: finalContent,
+      raw: text.substring(startIndex, i)
+    });
+
+    // Avanzar el índice para buscar el siguiente bloque
+    currentIndex = i;
   }
 
   return blocks;
