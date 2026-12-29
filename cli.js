@@ -7,6 +7,8 @@
  * Uso:
  *   node cli.js render ejemplo.lbsc
  *   node cli.js render ejemplo.lbsc --format wikitext
+ *   node cli.js render ejemplo.lbsc --format xml
+ *   node cli.js render ejemplo.lbsc --format svg
  *   node cli.js validate ejemplo.lbsc
  *   node cli.js tojson ejemplo.lbsc
  *   node cli.js tojson ejemplo.lbsc --output datos.json
@@ -33,19 +35,20 @@ function log(color, message) {
 function showHelp() {
   log(colors.cyan, '\n📖 LB Script CLI - Ayuda\n');
   log(colors.yellow, 'COMANDOS:');
-  console.log('  render <archivo>           Renderiza el archivo a HTML o Wikitext');
+  console.log('  render <archivo>           Renderiza el archivo a HTML, Wikitext, XML o SVG');
   console.log('  validate <archivo>         Valida la sintaxis del archivo');
   console.log('  tojson <archivo>           Exporta el AST y datos resueltos a JSON');
   console.log('  help                       Muestra esta ayuda\n');
   
   log(colors.yellow, 'OPCIONES:');
-  console.log('  --format <html|wikitext>   Formato de salida (default: html)');
-  console.log('  --output <archivo>         Guarda el resultado en un archivo');
-  console.log('  --pretty                   Formatea el JSON con indentación\n');
+  console.log('  --format <html|wikitext|xml|svg>  Formato de salida (default: html)');
+  console.log('  --output <archivo>                Guarda el resultado en un archivo');
+  console.log('  --pretty                          Formatea el JSON con indentación\n');
   
   log(colors.yellow, 'EJEMPLOS:');
   console.log('  node cli.js render ejemplo.lbsc');
   console.log('  node cli.js render ejemplo.lbsc --format wikitext');
+  console.log('  node cli.js render ejemplo.lbsc --format svg --output icono.svg');
   console.log('  node cli.js render ejemplo.lbsc --output pagina.html');
   console.log('  node cli.js validate ejemplo.lbsc');
   console.log('  node cli.js tojson ejemplo.lbsc --output datos.json --pretty\n');
@@ -118,17 +121,24 @@ function main() {
     process.exit(1);
   }
 
+  // Calcular basePath para resolver @import
+  const basePath = path.dirname(path.resolve(options.file));
+
   // Ejecutar el comando
   try {
     switch (options.command) {
       case 'render':
-        log(colors.blue, `\n📄 Renderizando ${options.file}...\n`);
+        log(colors.blue, `\n📄 Renderizando ${options.file} a ${options.format.toUpperCase()}...\n`);
         
         let resultado;
         if (options.format === 'wikitext') {
-          resultado = LBScript.renderToWikitext(texto);
+          resultado = LBScript.renderToWikitext(texto, basePath);
+        } else if (options.format === 'xml') {
+          resultado = LBScript.renderToXML(texto, basePath);
+        } else if (options.format === 'svg') {
+          resultado = LBScript.renderToSVG(texto, basePath);
         } else {
-          resultado = LBScript.renderToHTML(texto);
+          resultado = LBScript.renderToHTML(texto, basePath);
         }
 
         if (options.output) {
@@ -142,7 +152,7 @@ function main() {
       case 'validate':
         log(colors.blue, `\n🔍 Validando ${options.file}...\n`);
         
-        const validacion = LBScript.validate(texto);
+        const validacion = LBScript.validate(texto, basePath);
         
         if (validacion.ok) {
           log(colors.green, '✅ El archivo es válido');
@@ -158,7 +168,7 @@ function main() {
       case 'tojson':
         log(colors.blue, `\n📦 Exportando ${options.file} a JSON...\n`);
         
-        const json = LBScript.toJSON(texto);
+        const json = LBScript.toJSON(texto, basePath);
         const jsonString = options.pretty 
           ? JSON.stringify(json, null, 2) 
           : JSON.stringify(json);
