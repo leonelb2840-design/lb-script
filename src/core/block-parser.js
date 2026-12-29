@@ -45,15 +45,16 @@ export function parseBlocks(blocks, tokens) {
         break;
 
       case 'seccion':
-        // Regla 1.11: Nombre opcional
+        const seccionContent = block.content.replace(/^\{\s*/, '').replace(/\s*\}$/, '');
         ast.secciones.push({
           name: block.name || `seccion_${ast.secciones.length + 1}`,
-          content: block.content
+          content: seccionContent
         });
         break;
 
       case 'estilo':
-        ast.estilos.push(block.content);
+        const estiloContent = block.content.replace(/^\{\s*/, '').replace(/\s*\}$/, '');
+        ast.estilos.push(estiloContent);
         break;
 
       default:
