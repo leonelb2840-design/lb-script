@@ -1,29 +1,37 @@
 /**
- * md-parser.js - Convierte Markdown básico a HTML
+ * md-parser.js - Convierte Markdown básico a HTML limpio
  * Fase 3: Renderizador Dual
  */
 
 export function parseMarkdown(text) {
   if (!text) return '';
   
-  let html = text;
+  // 1. Dividimos el texto en líneas para procesar bloque por bloque
+  const lines = text.split('\n');
+  
+  const processedLines = lines.map(line => {
+    let l = line;
 
-  // 1. Encabezados (deben estar al inicio de la línea)
-  html = html.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
-  html = html.replace(/^##\s+(.+)$/gm, '<h2>$1</h2>');
-  html = html.replace(/^#\s+(.+)$/gm, '<h1>$1</h1>');
+    // Encabezados (bloque completo, no llevan <br> al final)
+    if (l.match(/^###\s+(.+)$/)) return `<h3>${l.replace(/^###\s+/, '')}</h3>`;
+    if (l.match(/^##\s+(.+)$/)) return `<h2>${l.replace(/^##\s+/, '')}</h2>`;
+    if (l.match(/^#\s+(.+)$/)) return `<h1>${l.replace(/^#\s+/, '')}</h1>`;
 
-  // 2. Negrita y Cursiva
-  html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
-  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    // Ignorar líneas vacías
+    if (l.trim() === '') return '';
 
-  // 3. Enlaces [texto](url)
-  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    // 2. Negrita y Cursiva
+    l = l.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+    l = l.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    l = l.replace(/\*(.+?)\*/g, '<em>$1</em>');
 
-  // 4. Saltos de línea (convertir \n en <br>, pero limpiar los que quedan pegados a los encabezados)
-  html = html.replace(/\n/g, '<br>\n');
-  html = html.replace(/<(h[1-6])>(.*?)<\/\1><br>\n/g, '<$1>$2</$1>\n');
+    // 3. Enlaces [texto](url)
+    l = l.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 
-  return html.trim();
+    // 4. Añadir <br> al final de líneas de texto normal
+    return l + '<br>';
+  });
+
+  // Unimos las líneas y limpiamos espacios extra al inicio/final
+  return processedLines.join('\n').trim();
 }
