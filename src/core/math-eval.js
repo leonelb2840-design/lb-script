@@ -26,8 +26,8 @@ export function evaluateMath(expr) {
   if (expr === '') throw new Error("Expresión vacía");
 
   // Tokenizar
-  const tokens = expr.match(/(\d+\.?\d*|[a-zA-Z_π]+|[+\-*/^(),])/g) || [];
-  let pos = 0;
+  const tokens = expr.match(/(\d+\.?\d*|[\p{L}_π][\p{L}\p{N}_π]*|[+\-*/^(),])/gu) || [];
+ let pos = 0;
   
   function parseExpression() {
     let result = parseTerm();
