@@ -56,8 +56,7 @@ export function resolveData(ast) {
       });
 
       // 2. Reemplazar referencias directas (estilo Excel)
-      expr = expr.replace(/\b([a-zA-Z_π][a-zA-Z0-9_π]*)\b/g, (match, word) => {
-        if (!isNaN(parseFloat(word))) return word;
+      expr = expr.replace(/\b([\p{L}_π][\p{L}\p{N}_π]*)\b/gu, (match, word) => {        if (!isNaN(parseFloat(word))) return word;
         if (ast.mate && word in ast.mate && word !== key) {
           const val = resolveKey('mate', word, depth + 1);
           return typeof val === 'number' ? val : match;
