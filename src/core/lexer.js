@@ -1,6 +1,6 @@
 /**
  * lexer.js - Divide el texto en bloques crudos
- * Fase 1: Núcleo del Parser (Con soporte de comentarios + Strings seguros)
+ * Fase 1: Núcleo del Parser (Corregido para soportar números en nombres de bloque, ej: @i18n)
  */
 
 import { DEFAULT_TOKENS } from './tokens.js';
@@ -77,12 +77,14 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
     }
   }
 
-  // 3. Regex mejorado: permite un nombre opcional entre comillas antes de la llave
+  // 3. Regex mejorado: 
+  // - [\p{L}\p{N}_]+ permite letras, números y guiones bajos (ej: i18n, mi_bloque_2)
+  // - (?:\s+"[^"]*")? permite un nombre opcional entre comillas antes de la llave
   const symbolRegex = currentSymbol === defaultSymbol 
     ? `${currentSymbol}` 
     : `[${defaultSymbol}${currentSymbol}]`;
     
-  const blockStartRegex = new RegExp(`${symbolRegex}([\\p{L}]+)(?:\\s+"[^"]*")?\\s*\\{`, 'u');
+  const blockStartRegex = new RegExp(`${symbolRegex}([\\p{L}\\p{N}_]+)(?:\\s+"[^"]*")?\\s*\\{`, 'u');
   
   let currentIndex = 0;
 
