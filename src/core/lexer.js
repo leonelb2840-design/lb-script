@@ -1,41 +1,35 @@
 /**
  * lexer.js - Divide el texto en bloques crudos
- * Fase 1: Núcleo del Parser (Regex corregido)
+ * Fase 1: Núcleo del Parser (Soporte dinámico de símbolo + Strings seguros)
  */
 
 import { DEFAULT_TOKENS } from './tokens.js';
 
-/**
- * Extrae la configuración personalizada (si existe) para saber qué símbolo usar.
- */
-function getCustomSymbol(text) {
-  // Primera pasada: siempre busca con '@' para encontrar la config inicial
-  const match = text.match(/@config\s*\{([^}]+)\}/);
-  if (match) {
-    try {
-      const config = JSON.parse(`{${match[1]}}`);
-      if (config.simbolo && typeof config.simbolo === 'string' && config.simbolo.length === 1) {
-        return config.simbolo;
-      }
-    } catch (e) {
-      // Si el JSON es inválido, usamos el default.
-    }
-  }
-  return DEFAULT_TOKENS?.simbolo || DEFAULT_TOKENS?.symbols?.simbolo || '@';
-}
-
-/**
- * Lexer robusto que ignora llaves y símbolos dentro de strings JSON.
- */
 export function lex(text, tokens = DEFAULT_TOKENS) {
   const blocks = [];
-  
-  // Obtener el símbolo de forma segura
-  const symbol = tokens?.simbolo || tokens?.symbols?.simbolo || '@';
-  
-  // ✅ CORRECCIÓN: Insertamos el símbolo directamente sin '\', 
-  // ya que '@' y '#' no son caracteres especiales que requieran escape en Regex.
-  const blockStartRegex = new RegExp(`${symbol}([\\p{L}]+)\\s*\\{`, 'u');
+  const defaultSymbol = tokens?.simbolo || tokens?.symbols?.simbolo || '@';
+  let currentSymbol = defaultSymbol;
+
+  // 1. Pre-verificación: ¿El usuario cambia el símbolo en @config?
+  const configMatch = text.match(new RegExp(`${defaultSymbol}config\\s*\\{([^}]+)\\}`));
+  if (configMatch) {
+    try {
+      const config = JSON.parse(`{${configMatch[1]}}`);
+      if (config.simbolo && typeof config.simbolo === 'string' && config.simbolo.length === 1) {
+        currentSymbol = config.simbolo;
+      }
+    } catch (e) {
+      // Si el JSON es inválido, se reportará más tarde. Seguimos con el default.
+    }
+  }
+
+  // 2. Regex que acepta el símbolo por defecto O el nuevo símbolo.
+  // Esto asegura que capturamos el @config inicial Y los siguientes bloques con el nuevo símbolo.
+  const symbolRegex = currentSymbol === defaultSymbol 
+    ? `${currentSymbol}` 
+    : `[${defaultSymbol}${currentSymbol}]`;
+    
+  const blockStartRegex = new RegExp(`${symbolRegex}([\\p{L}]+)\\s*\\{`, 'u');
   
   let currentIndex = 0;
 
@@ -59,7 +53,7 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
       const char = text[i];
       const prevChar = i > 0 ? text[i - 1] : '';
 
-      // Detectar inicio/fin de string (ignorando comillas escapadas \")
+      // Ignorar llaves que estén dentro de strings ""
       if (char === '"' && prevChar !== '\\') {
         inString = !inString;
       }
