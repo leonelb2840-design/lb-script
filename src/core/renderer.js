@@ -34,8 +34,8 @@ export function render(ast, resolvedData, config, format = 'html') {
       
       // Si la sección tiene nombre, la envolvemos en un div con clase
       if (seccion.name && seccion.name !== `seccion_${ast.secciones.indexOf(seccion) + 1}`) {
-        output += `<div class="lb-section lb-section-${seccion.name}">\n${html}\n</div>\n\n`;
-      } else {
+        const safeName = seccion.name.replace(/[^a-zA-Z0-9_-]/g, '-');
+        output += `<div class="lb-section lb-section-${safeName}">\n${html}\n</div>\n\n`;      } else {
         output += `${html}\n\n`;
       }
     } 
