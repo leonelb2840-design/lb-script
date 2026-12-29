@@ -1,6 +1,6 @@
 /**
  * lexer.js - Divide el texto en bloques crudos
- * Fase 1: Núcleo del Parser (Soporte dinámico de símbolo + Strings seguros)
+ * Fase 1: Núcleo del Parser (Soporte de nombre en secciones + Strings seguros)
  */
 
 import { DEFAULT_TOKENS } from './tokens.js';
@@ -19,17 +19,17 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
         currentSymbol = config.simbolo;
       }
     } catch (e) {
-      // Si el JSON es inválido, se reportará más tarde. Seguimos con el default.
+      // Si el JSON es inválido, seguimos con el default.
     }
   }
 
-  // 2. Regex que acepta el símbolo por defecto O el nuevo símbolo.
-  // Esto asegura que capturamos el @config inicial Y los siguientes bloques con el nuevo símbolo.
+  // 2. Regex mejorado: permite un nombre opcional entre comillas antes de la llave
+  // Ej: coincide con "@seccion {" Y TAMBIÉN con "@seccion \"perfil\" {"
   const symbolRegex = currentSymbol === defaultSymbol 
     ? `${currentSymbol}` 
     : `[${defaultSymbol}${currentSymbol}]`;
     
-  const blockStartRegex = new RegExp(`${symbolRegex}([\\p{L}]+)\\s*\\{`, 'u');
+  const blockStartRegex = new RegExp(`${symbolRegex}([\\p{L}]+)(?:\\s+"[^"]*")?\\s*\\{`, 'u');
   
   let currentIndex = 0;
 
@@ -43,7 +43,7 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
 
     const blockType = match[1].toLowerCase();
     const startIndex = currentIndex + match.index;
-    const contentStart = startIndex + match[0].length;
+    const contentStart = startIndex + match[0].length; // El contenido empieza DESPUÉS de la llave "{"
 
     let braceCount = 1;
     let i = contentStart;
@@ -69,22 +69,19 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
     const content = text.substring(contentStart, contentEnd).trim();
 
     let name = null;
-    let finalContent = content;
     
+    // Extraer el nombre si existe (ya fue consumido por el regex, lo sacamos de match[0])
     if (blockType === 'seccion' || blockType === 'section') {
-      const nameMatch = content.match(/^"([^"]+)"\s*\{(.*)\}$/s);
+      const nameMatch = match[0].match(/"([^"]+)"/);
       if (nameMatch) {
         name = nameMatch[1];
-        finalContent = nameMatch[2].trim();
-      } else {
-        finalContent = content;
       }
     }
 
     blocks.push({
       type: blockType,
       name: name,
-      content: finalContent,
+      content: content,
       raw: text.substring(startIndex, i)
     });
 
