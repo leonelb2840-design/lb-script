@@ -1,15 +1,15 @@
 /**
  * lexer.js - Divide el texto en bloques crudos
- * Fase 1: Núcleo del Parser (Blindado contra cualquier estructura de tokens)
+ * Fase 1: Núcleo del Parser (Regex corregido)
  */
 
 import { DEFAULT_TOKENS } from './tokens.js';
 
 /**
  * Extrae la configuración personalizada (si existe) para saber qué símbolo usar.
- * (Primera pasada: siempre asume '@' para encontrar el bloque de configuración)
  */
 function getCustomSymbol(text) {
+  // Primera pasada: siempre busca con '@' para encontrar la config inicial
   const match = text.match(/@config\s*\{([^}]+)\}/);
   if (match) {
     try {
@@ -18,10 +18,9 @@ function getCustomSymbol(text) {
         return config.simbolo;
       }
     } catch (e) {
-      // Si el JSON es inválido, se manejará más tarde. Usamos el default.
+      // Si el JSON es inválido, usamos el default.
     }
   }
-  // Fallback seguro
   return DEFAULT_TOKENS?.simbolo || DEFAULT_TOKENS?.symbols?.simbolo || '@';
 }
 
@@ -31,11 +30,12 @@ function getCustomSymbol(text) {
 export function lex(text, tokens = DEFAULT_TOKENS) {
   const blocks = [];
   
-  // ✅ BLINDAJE TOTAL: Busca el símbolo en cualquier nivel o usa '@' por defecto
+  // Obtener el símbolo de forma segura
   const symbol = tokens?.simbolo || tokens?.symbols?.simbolo || '@';
   
-  // Regex para encontrar el inicio de un bloque: @palabra {
-  const blockStartRegex = new RegExp(`\\${symbol}([\\p{L}]+)\\s*\\{`, 'u');
+  // ✅ CORRECCIÓN: Insertamos el símbolo directamente sin '\', 
+  // ya que '@' y '#' no son caracteres especiales que requieran escape en Regex.
+  const blockStartRegex = new RegExp(`${symbol}([\\p{L}]+)\\s*\\{`, 'u');
   
   let currentIndex = 0;
 
