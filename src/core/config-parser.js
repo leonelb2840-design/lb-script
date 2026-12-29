@@ -20,12 +20,15 @@ export function parseConfig(blocks) {
     };
   }
 
-  // 3. Intentar parsear el contenido como JSON
+  // 3. Fusionar todos los bloques @config
   let userConfig = {};
-  try {
-    userConfig = JSON.parse(configBlock.content);
-  } catch (error) {
-    throw new Error(`[LB Script] Error en @config: JSON inválido. ${error.message}`);
+  for (const configBlock of configBlocks) {
+    try {
+      const blockConfig = JSON.parse(configBlock.content);
+      Object.assign(userConfig, blockConfig); // El último sobrescribe al anterior
+    } catch (error) {
+      throw new Error(`[LB Script] Error en @config: JSON inválido. ${error.message}`);
+    }
   }
 
   // 4. Validar y fusionar con los tokens por defecto
