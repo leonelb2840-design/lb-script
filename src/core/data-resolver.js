@@ -47,20 +47,31 @@ export function resolveData(ast) {
 
     // Si es una expresión matemática (empieza con "= ")
     if (typeof rawValue === 'string' && rawValue.startsWith('= ')) {
-      let expr = rawValue.substring(2); // Quitamos el "= "
+      let expr = rawValue.substring(2);
 
-      // Reemplazamos los placeholders {{ mate.x }} o {{ dato.y }}
-      expr = expr.replace(/\{\{\s*(mate|dato)\.([a-zA-Z0-9_]+)\s*\}\}/g, (match, b, k) => {
+      // 1. Reemplazar placeholders explícitos {{ bloque.key }}
+      expr = expr.replace(/\{\{\s*(mate|dato)\.([a-zA-Z0-9_π]+)\s*\}\}/g, (match, b, k) => {
         const val = resolveKey(b, k, depth + 1);
-        if (typeof val !== 'number') {
-          throw new Error(`[LB Script] No se puede usar "${b}.${k}" (valor: "${val}") en una operación matemática`);
-        }
+        if (typeof val !== 'number') throw new Error(`[LB Script] Valor no numérico en "${b}.${k}"`);
         return val;
       });
 
+      // 2. Reemplazar referencias directas (estilo Excel)
+      expr = expr.replace(/\b([a-zA-Z_π][a-zA-Z0-9_π]*)\b/g, (match, word) => {
+        if (!isNaN(parseFloat(word))) return word;
+        if (ast.mate && word in ast.mate && word !== key) {
+          const val = resolveKey('mate', word, depth + 1);
+          return typeof val === 'number' ? val : match;
+        }
+        if (ast.dato && word in ast.dato) {
+          const val = resolveKey('dato', word, depth + 1);
+          return typeof val === 'number' ? val : match;
+        }
+        return match;
+      });
+
       try {
-        const result = evaluateMath(expr);
-        resolved[block][key] = result;
+        resolved[block][key] = evaluateMath(expr);
       } catch (e) {
         throw new Error(`[LB Script] Error matemático en "${cacheKey}": ${e.message}`);
       }
