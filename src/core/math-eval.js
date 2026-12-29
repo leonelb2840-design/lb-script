@@ -10,7 +10,7 @@ const FUNCIONES = {
 };
 
 const CONSTANTES = {
-  PI: Math.PI, 'π': Math.PI, E: Math.E
+  PI: Math.PI, pi: Math.PI, 'π': Math.PI, E: Math.E, e: Math.E
 };
 
 /**
