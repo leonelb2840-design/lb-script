@@ -10,7 +10,7 @@ const FUNCIONES = {
 };
 
 const CONSTANTES = {
-  PI: Math.PI, E: Math.E
+  PI: Math.PI, 'π': Math.PI, E: Math.E
 };
 
 /**
@@ -26,7 +26,7 @@ export function evaluateMath(expr) {
   if (expr === '') throw new Error("Expresión vacía");
 
   // Tokenizar
-  const tokens = expr.match(/(\d+\.?\d*|[a-zA-Z_]+|[+\-*/^(),])/g) || [];
+  const tokens = expr.match(/(\d+\.?\d*|[a-zA-Z_π]+|[+\-*/^(),])/g) || [];
   let pos = 0;
   
   function parseExpression() {
