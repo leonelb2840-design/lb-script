@@ -21,6 +21,7 @@ export function replacePlaceholders(content, resolvedData, ast, config) {
 
   // 2. Reemplazo principal de placeholders {{ ... }}
   content = content.replace(/\{\{\s*(.*?)\s*\}\}/g, (match, inner) => {
+if (!inner.trim()) return match;
     let keyPath = inner;
     let fallback = null;
 
