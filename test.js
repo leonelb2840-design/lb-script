@@ -107,7 +107,7 @@ try {
   check('Mate encadenado', resolvedData.mate.vida_total === 375, 'vida_total = 375');
   check('Exponenciación derecha', resolvedData.mate.potencia === 512, '2^3^2 = 512');
   check('i18n fusionado', ast.i18n.es.saludo === 'Hola' && ast.i18n.en.saludo === 'Hello', 'Traducciones OK');
-  check('Sección duplicada renombrada', ast.secciones[4].name === 'perfil_2', 'perfil_2 detectado');
+  check('Sección duplicada renombrada', ast.secciones[1].name === 'perfil_2', 'perfil_2 detectado');
   console.log('');
 
   // ========================================
