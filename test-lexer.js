@@ -1,13 +1,16 @@
 import { lex } from './src/core/lexer.js';
 import { DEFAULT_TOKENS } from './src/core/tokens.js';
 
-console.log("🛡️ Probando el nuevo Lexer Blindado...\n");
+console.log("🛡️ Probando el Lexer Blindado (Versión Final)...\n");
 
 // Bug #1: Personalización de símbolo
-console.log("Bug #1 (Símbolo #):");
+// NOTA: La primera línea DEBE usar '@' para declarar el cambio. 
+// Luego, el resto del archivo puede usar '#'.
+console.log("Bug #1 (Cambio de símbolo a #):");
 const texto1 = `
-#config { "simbolo": "#" }
+@config { "simbolo": "#" }
 #dato { "nombre": "Test" }
+#mate { "vida": 100 }
 `;
 const bloques1 = lex(texto1, DEFAULT_TOKENS);
 console.log("  Bloques encontrados:", bloques1.map(b => b.type));
