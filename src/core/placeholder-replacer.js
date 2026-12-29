@@ -14,9 +14,10 @@
 export function replacePlaceholders(content, resolvedData, ast, config) {
   if (!content) return '';
 
-  // 1. Proteger placeholders escapados {{{ }}} con un marcador temporal
-  const ESCAPE_MARKER = '__LBSC_ESCAPE__';
-  content = content.replace(/\{\{\{\s*(.*?)\s*\}\}\}/g, ESCAPE_MARKER + '$1' + ESCAPE_MARKER);
+  // 1. Proteger placeholders escapados {{{ }}} con un marcador único
+  const ESCAPE_START = '__LBSC_ESC_START__';
+  const ESCAPE_END = '__LBSC_ESC_END__';
+  content = content.replace(/\{\{\{\s*(.*?)\s*\}\}\}/g, ESCAPE_START + '$1' + ESCAPE_END);
 
   // 2. Reemplazo principal de placeholders {{ ... }}
   content = content.replace(/\{\{\s*(.*?)\s*\}\}/g, (match, inner) => {
@@ -61,8 +62,8 @@ export function replacePlaceholders(content, resolvedData, ast, config) {
   });
 
   // 3. Restaurar placeholders escapados
-  content = content.replace(new RegExp(ESCAPE_MARKER, 'g'), '{{');
-  content = content.replace(new RegExp(ESCAPE_MARKER, 'g'), '}}');
+  content = content.replace(new RegExp(ESCAPE_START, 'g'), '{{ ');
+  content = content.replace(new RegExp(ESCAPE_END, 'g'), ' }}');
 
   return content;
 }
