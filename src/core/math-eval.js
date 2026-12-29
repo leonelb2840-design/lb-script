@@ -16,18 +16,17 @@ const CONSTANTES = {
 /**
  * Evalúa una expresión matemática de forma segura usando Recursive Descent.
  * @param {string} expr - La expresión (ej: "100 - 25 * 2")
+ * @param {string} seguridad - Nivel de seguridad ('strict', 'standard', 'extended')
  * @returns {number} - El resultado
  */
-export function evaluateMath(expr) {
+export function evaluateMath(expr, seguridad = 'standard') {
   if (typeof expr !== 'string') throw new Error("La expresión debe ser un string");
   
-  // Eliminar espacios
   expr = expr.replace(/\s+/g, '');
   if (expr === '') throw new Error("Expresión vacía");
 
-  // Tokenizar
   const tokens = expr.match(/(\d+\.?\d*|[\p{L}_π][\p{L}\p{N}_π]*|[+\-*/^(),])/gu) || [];
- let pos = 0;
+  let pos = 0;
   
   function parseExpression() {
     let result = parseTerm();
@@ -67,7 +66,7 @@ export function evaluateMath(expr) {
     let result = parsePrimary();
     if (pos < tokens.length && tokens[pos] === '^') {
       pos++;
-      const exponent = parseFactor(); 
+      const exponent = parsePower(); // ✅ Asociatividad derecha (Bug #4)
       result = Math.pow(result, exponent);
     }
     return result;
@@ -76,13 +75,11 @@ export function evaluateMath(expr) {
   function parsePrimary() {
     const token = tokens[pos];
     
-    // Número
     if (!isNaN(parseFloat(token)) && isFinite(token)) {
       pos++;
       return parseFloat(token);
     }
     
-    // Paréntesis
     if (token === '(') {
       pos++; 
       const result = parseExpression();
@@ -93,6 +90,11 @@ export function evaluateMath(expr) {
 
     // Función
     if (FUNCIONES[token.toLowerCase()]) {
+      // ✅ BUG #5: Modo strict
+      if (seguridad === 'strict') {
+        throw new Error(`Función "${token}" no permitida en modo strict`);
+      }
+
       pos++; 
       if (tokens[pos] !== '(') throw new Error(`Falta '(' después de ${token}`);
       pos++; 
@@ -105,22 +107,17 @@ export function evaluateMath(expr) {
         }
       }
       if (tokens[pos] !== ')') throw new Error("Falta ')' en función");
-      pos++;
+      pos++; 
+
+      // ✅ BUG #18: Validar argumentos
       const funcName = token.toLowerCase();
-      if (funcName === 'sqrt' && args.length !== 1) {
-        throw new Error(`sqrt() requiere 1 argumento, recibió ${args.length}`);
-      }
-      if ((funcName === 'min' || funcName === 'max') && args.length < 2) {
-        throw new Error(`${funcName}() requiere al menos 2 argumentos, recibió ${args.length}`);
-      }
-      if (funcName === 'pow' && args.length !== 2) {
-        throw new Error(`pow() requiere 2 argumentos, recibió ${args.length}`);
-      }
-      
-      return FUNCIONES[funcName](...args); 
+      if (funcName === 'sqrt' && args.length !== 1) throw new Error(`sqrt() requiere 1 argumento, recibió ${args.length}`);
+      if ((funcName === 'min' || funcName === 'max') && args.length < 2) throw new Error(`${funcName}() requiere al menos 2 argumentos, recibió ${args.length}`);
+      if (funcName === 'pow' && args.length !== 2) throw new Error(`pow() requiere 2 argumentos, recibió ${args.length}`);
+
+      return FUNCIONES[funcName](...args);
     }
 
-   // Constante
     const valorConstante = CONSTANTES[token] || CONSTANTES[token.toUpperCase()];
     if (valorConstante !== undefined) {
       pos++;
