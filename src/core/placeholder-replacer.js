@@ -14,11 +14,12 @@
 export function replacePlaceholders(content, resolvedData, ast, config) {
   if (!content) return '';
 
-  // 1. Manejar escaping: {{{ texto }}} se convierte en {{ texto }}
-  content = content.replace(/\{\{\{\s*(.*?)\s*\}\}\}/g, '{{$1}}');
+  // 1. Proteger placeholders escapados {{{ }}} con un marcador temporal
+  const ESCAPE_MARKER = '__LBSC_ESCAPE__';
+  content = content.replace(/\{\{\{\s*(.*?)\s*\}\}\}/g, ESCAPE_MARKER + '$1' + ESCAPE_MARKER);
 
   // 2. Reemplazo principal de placeholders {{ ... }}
-  return content.replace(/\{\{\s*(.*?)\s*\}\}/g, (match, inner) => {
+  content = content.replace(/\{\{\s*(.*?)\s*\}\}/g, (match, inner) => {
     let keyPath = inner;
     let fallback = null;
 
@@ -26,7 +27,7 @@ export function replacePlaceholders(content, resolvedData, ast, config) {
     if (inner.includes('??')) {
       const parts = inner.split('??');
       keyPath = parts[0].trim();
-      fallback = parts[1].trim().replace(/^["']|["']$/g, ''); // Quitar comillas
+      fallback = parts[1].trim().replace(/^["']|["']$/g, '');
     }
 
     // A. Funciones de traducción: {{ t("clave") }}
@@ -44,7 +45,6 @@ export function replacePlaceholders(content, resolvedData, ast, config) {
     if (keyPath === 'anio()') return now.getFullYear().toString();
 
     // C. Regla del Punto: Solo resolver si hay un punto (ej: mate.vida)
-    // Esto protege las plantillas de MediaWiki como {{ Infobox }}
     if (keyPath.includes('.')) {
       const [block, key] = keyPath.split('.');
       
@@ -59,4 +59,10 @@ export function replacePlaceholders(content, resolvedData, ast, config) {
     // D. Sin punto: No es un dato de LB Script, dejar intacto (MediaWiki)
     return match;
   });
+
+  // 3. Restaurar placeholders escapados
+  content = content.replace(new RegExp(ESCAPE_MARKER, 'g'), '{{');
+  content = content.replace(new RegExp(ESCAPE_MARKER, 'g'), '}}');
+
+  return content;
 }
