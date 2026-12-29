@@ -2,7 +2,7 @@ name: Publicar en npm
 
 on:
   release:
-    types: [created] # Se activa cuando creas un "Release" en Codeberg
+    types: [created]
 
 jobs:
   publish:
