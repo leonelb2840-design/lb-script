@@ -71,7 +71,11 @@ export function resolveData(ast) {
       });
 
       try {
-        resolved[block][key] = evaluateMath(expr);
+        const result = evaluateMath(expr);
+        if (!isFinite(result)) {
+          throw new Error(`Resultado inválido (overflow o NaN)`);
+        }
+        resolved[block][key] = result;
       } catch (e) {
         throw new Error(`[LB Script] Error matemático en "${cacheKey}": ${e.message}`);
       }
