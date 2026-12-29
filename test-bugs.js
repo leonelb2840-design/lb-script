@@ -1,39 +1,105 @@
-import { parseMarkdown } from './src/core/md-parser.js';
-import { lex } from './src/core/lexer.js';
-import { parseConfig } from './src/core/config-parser.js';
-import { parseBlocks } from './src/core/block-parser.js';
-import { resolveData } from './src/core/data-resolver.js';
-import { render } from './src/core/renderer.js';
-import { DEFAULT_TOKENS } from './src/core/tokens.js';
+/**
+ * lexer.js - Divide el texto en bloques crudos
+ * Fase 1: Núcleo del Parser (Actualizado para Bugs #1, #8, #16)
+ */
 
-// Bug #3: Formato inline en encabezados
-console.log("Bug #3:");
-console.log(parseMarkdown("# Título con **negrita**"));
+import { DEFAULT_TOKENS } from './tokens.js';
 
-// Bug #9: Placeholders en @estilo
-console.log("\nBug #9:");
-const texto9 = `
-@dato { "color": "red" }
-@estilo { .perfil { color: {{ dato.color }}; } }
-@seccion { Hola }
-`;
-const bloques9 = lex(texto9, DEFAULT_TOKENS);
-const { tokens: t9, config: c9 } = parseConfig(bloques9);
-const ast9 = parseBlocks(bloques9, t9);
-const data9 = resolveData(ast9, c9);
-console.log(render(ast9, data9, c9, 'html'));
+/**
+ * Extrae la configuración personalizada (si existe) para saber qué símbolo usar.
+ */
+function getCustomSymbol(text) {
+  const match = text.match(/@config\s*\{([^}]+)\}/);
+  if (match) {
+    try {
+      const config = JSON.parse(`{${match[1]}}`);
+      if (config.simbolo && typeof config.simbolo === 'string' && config.simbolo.length === 1) {
+        return config.simbolo;
+      }
+    } catch (e) {
+      // Si el JSON es inválido, se manejará más tarde. Usamos el default por ahora.
+    }
+  }
+  return DEFAULT_TOKENS.simbolo;
+}
 
-// Bug #5: Modo strict
-console.log("\nBug #5:");
-const texto5 = `
-@config { "seguridad": "strict" }
-@mate { "valor": "= sqrt(16)" }
-`;
-try {
-  const bloques5 = lex(texto5, DEFAULT_TOKENS);
-  const { tokens: t5, config: c5 } = parseConfig(bloques5);
-  const ast5 = parseBlocks(bloques5, t5);
-  resolveData(ast5, c5);
-} catch (e) {
-  console.log("  Error:", e.message);
+/**
+ * Lexer robusto que ignora llaves y símbolos dentro de strings JSON.
+ */
+export function lex(text, tokens = DEFAULT_TOKENS) {
+  const blocks = [];
+  const symbol = tokens.simbolo;
+  
+  // Regex para encontrar el inicio de un bloque: @palabra {
+  // Usamos \p{L} para soportar tildes y ñ en las keywords si el usuario las personaliza
+  const blockStartRegex = new RegExp(`\\${symbol}([\\p{L}]+)\\s*\\{`, 'u');
+  
+  let currentIndex = 0;
+
+  while (currentIndex < text.length) {
+    // Buscamos el siguiente bloque desde la posición actual
+    const searchArea = text.substring(currentIndex);
+    const match = searchArea.match(blockStartRegex);
+
+    if (!match) {
+      // No hay más bloques, terminamos
+      break;
+    }
+
+    const blockType = match[1].toLowerCase();
+    const startIndex = currentIndex + match.index;
+    const contentStart = startIndex + match[0].length;
+
+    // Ahora debemos encontrar la llave de cierre '}' que corresponda,
+    // ignorando las que estén dentro de strings "".
+    let braceCount = 1;
+    let i = contentStart;
+    let inString = false;
+
+    while (i < text.length && braceCount > 0) {
+      const char = text[i];
+      const prevChar = i > 0 ? text[i - 1] : '';
+
+      // Detectar inicio/fin de string (ignorando comillas escapadas \")
+      if (char === '"' && prevChar !== '\\') {
+        inString = !inString;
+      }
+
+      if (!inString) {
+        if (char === '{') braceCount++;
+        if (char === '}') braceCount--;
+      }
+      i++;
+    }
+
+    const contentEnd = i - 1; // La posición de la llave de cierre
+    const content = text.substring(contentStart, contentEnd).trim();
+
+    // Extraer nombre opcional para @seccion (ej: @seccion "nombre" { ... })
+    let name = null;
+    let finalContent = content;
+    
+    if (blockType === 'seccion' || blockType === 'section') {
+      const nameMatch = content.match(/^"([^"]+)"\s*\{(.*)\}$/s);
+      if (nameMatch) {
+        name = nameMatch[1];
+        finalContent = nameMatch[2].trim();
+      } else {
+        // Si no tiene nombre, el contenido es todo
+        finalContent = content;
+      }
+    }
+
+    blocks.push({
+      type: blockType,
+      name: name,
+      content: finalContent,
+      raw: text.substring(startIndex, i)
+    });
+
+    // Avanzar el índice para buscar el siguiente bloque
+    currentIndex = i;
+  }
+
+  return blocks;
 }
