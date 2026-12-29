@@ -1,17 +1,71 @@
 /**
  * lexer.js - Divide el texto en bloques crudos
- * Fase 1: Núcleo del Parser (Soporte de nombre en secciones + Strings seguros)
+ * Fase 1: Núcleo del Parser (Con soporte de comentarios + Strings seguros)
  */
 
 import { DEFAULT_TOKENS } from './tokens.js';
 
+/**
+ * Elimina comentarios de una sola línea (//) y de bloque (/* * /)
+ * Protege los strings JSON para no eliminar // o /* que estén dentro de ellos.
+ */
+function stripComments(text) {
+  let result = '';
+  let i = 0;
+  let inString = false;
+  
+  while (i < text.length) {
+    const char = text[i];
+    const nextChar = text[i + 1];
+    const prevChar = i > 0 ? text[i - 1] : '';
+    
+    // Detectar inicio/fin de string (ignora comillas escapadas)
+    if (char === '"' && prevChar !== '\\') {
+      inString = !inString;
+      result += char;
+      i++;
+      continue;
+    }
+    
+    // Si estamos dentro de un string, copiar tal cual
+    if (inString) {
+      result += char;
+      i++;
+      continue;
+    }
+    
+    // Fuera de string: detectar comentarios
+    if (char === '/' && nextChar === '/') {
+      // Comentario de una línea: saltar hasta el final de la línea
+      while (i < text.length && text[i] !== '\n') i++;
+      continue;
+    }
+    
+    if (char === '/' && nextChar === '*') {
+      // Comentario de bloque: saltar hasta */
+      i += 2;
+      while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) i++;
+      i += 2; // Saltar el */
+      continue;
+    }
+    
+    result += char;
+    i++;
+  }
+  
+  return result;
+}
+
 export function lex(text, tokens = DEFAULT_TOKENS) {
+  // 1. Limpiar comentarios primero (protegiendo strings)
+  const cleanText = stripComments(text);
+  
   const blocks = [];
   const defaultSymbol = tokens?.simbolo || tokens?.symbols?.simbolo || '@';
   let currentSymbol = defaultSymbol;
 
-  // 1. Pre-verificación: ¿El usuario cambia el símbolo en @config?
-  const configMatch = text.match(new RegExp(`${defaultSymbol}config\\s*\\{([^}]+)\\}`));
+  // 2. Pre-verificación: ¿El usuario cambia el símbolo en @config?
+  const configMatch = cleanText.match(new RegExp(`${defaultSymbol}config\\s*\\{([^}]+)\\}`));
   if (configMatch) {
     try {
       const config = JSON.parse(`{${configMatch[1]}}`);
@@ -23,8 +77,7 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
     }
   }
 
-  // 2. Regex mejorado: permite un nombre opcional entre comillas antes de la llave
-  // Ej: coincide con "@seccion {" Y TAMBIÉN con "@seccion \"perfil\" {"
+  // 3. Regex mejorado: permite un nombre opcional entre comillas antes de la llave
   const symbolRegex = currentSymbol === defaultSymbol 
     ? `${currentSymbol}` 
     : `[${defaultSymbol}${currentSymbol}]`;
@@ -33,8 +86,8 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
   
   let currentIndex = 0;
 
-  while (currentIndex < text.length) {
-    const searchArea = text.substring(currentIndex);
+  while (currentIndex < cleanText.length) {
+    const searchArea = cleanText.substring(currentIndex);
     const match = searchArea.match(blockStartRegex);
 
     if (!match) {
@@ -43,17 +96,16 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
 
     const blockType = match[1].toLowerCase();
     const startIndex = currentIndex + match.index;
-    const contentStart = startIndex + match[0].length; // El contenido empieza DESPUÉS de la llave "{"
+    const contentStart = startIndex + match[0].length;
 
     let braceCount = 1;
     let i = contentStart;
     let inString = false;
 
-    while (i < text.length && braceCount > 0) {
-      const char = text[i];
-      const prevChar = i > 0 ? text[i - 1] : '';
+    while (i < cleanText.length && braceCount > 0) {
+      const char = cleanText[i];
+      const prevChar = i > 0 ? cleanText[i - 1] : '';
 
-      // Ignorar llaves que estén dentro de strings ""
       if (char === '"' && prevChar !== '\\') {
         inString = !inString;
       }
@@ -66,11 +118,10 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
     }
 
     const contentEnd = i - 1;
-    const content = text.substring(contentStart, contentEnd).trim();
+    const content = cleanText.substring(contentStart, contentEnd).trim();
 
     let name = null;
     
-    // Extraer el nombre si existe (ya fue consumido por el regex, lo sacamos de match[0])
     if (blockType === 'seccion' || blockType === 'section') {
       const nameMatch = match[0].match(/"([^"]+)"/);
       if (nameMatch) {
@@ -82,7 +133,7 @@ export function lex(text, tokens = DEFAULT_TOKENS) {
       type: blockType,
       name: name,
       content: content,
-      raw: text.substring(startIndex, i)
+      raw: cleanText.substring(startIndex, i)
     });
 
     currentIndex = i;
