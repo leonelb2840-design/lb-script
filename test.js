@@ -288,40 +288,58 @@ try {
   console.log('');
 
   // ========================================
-  // 11. CLI: SERVIDOR LAN
+  // 11. CLI - SERVIDOR LAN
   // ========================================
   console.log('🌐 11. CLI - SERVIDOR LAN:');
   
-  const server = await createLanServer(testFile, { 
-    port: 3456, 
-    host: '127.0.0.1', 
-    watch: false 
-  });
-
-  const makeRequest = (path) => new Promise((resolve, reject) => {
-    http.get(`http://127.0.0.1:3456${path}`, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => resolve({ status: res.statusCode, data }));
-    }).on('error', reject);
-  });
-
+  let server = null;
   try {
-    const home = await makeRequest('/');
-    check('LAN GET /', home.status === 200 && home.data.includes('Impostor'), 'HTML servido');
+    server = await createLanServer(testFile, { 
+      port: 3456, 
+      host: '127.0.0.1', 
+      watch: false 
+    });
 
-    const render = await makeRequest('/render?format=python');
-    check('LAN GET /render?format=python', render.status === 200 && render.data.includes('print'), 'Python servido');
+    // Pequeño delay para asegurar que el servidor esté listo
+    await new Promise(resolve => setTimeout(resolve, 500));
 
-    const jsonEndpoint = await makeRequest('/api/json');
-    check('LAN GET /api/json', jsonEndpoint.status === 200 && jsonEndpoint.data.includes('Impostor'), 'JSON API funciona');
+    const makeRequest = (path) => new Promise((resolve, reject) => {
+      http.get(`http://127.0.0.1:3456${path}`, (res) => {
+        let data = '';
+        res.on('data', chunk => data += chunk);
+        res.on('end', () => resolve({ status: res.statusCode, data }));
+        res.on('error', reject);
+      }).on('error', reject);
+    });
+
+    try {
+      const home = await makeRequest('/');
+      check('LAN GET /', home.status === 200 && home.data.includes('Impostor'), 'HTML servido');
+    } catch (e) {
+      check('LAN GET /', false, 'Error: ' + e.message);
+    }
+
+    try {
+      const render = await makeRequest('/render?format=python');
+      check('LAN GET /render?format=python', render.status === 200 && render.data.includes('print'), 'Python servido');
+    } catch (e) {
+      check('LAN GET /render?format=python', false, 'Error: ' + e.message);
+    }
+
+    try {
+      const jsonEndpoint = await makeRequest('/api/json');
+      check('LAN GET /api/json', jsonEndpoint.status === 200 && jsonEndpoint.data.includes('Impostor'), 'JSON API funciona');
+    } catch (e) {
+      check('LAN GET /api/json', false, 'Error: ' + e.message);
+    }
   } catch (e) {
-    check('LAN server', false, 'Error: ' + e.message);
+    check('LAN server', false, 'Error al iniciar: ' + e.message);
+  } finally {
+    if (server) {
+      server.close();
+    }
   }
-
-  server.close();
   console.log('');
-
   // ========================================
   // RESUMEN FINAL
   // ========================================
