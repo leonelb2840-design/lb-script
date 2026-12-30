@@ -20,13 +20,6 @@ async function getLBScript() {
 
 /**
  * Crea y arranca un servidor LAN para servir archivos .lbsc renderizados.
- * @param {string} filePath - Ruta al archivo .lbsc
- * @param {Object} options - Configuración del servidor
- * @param {number} options.port - Puerto (default: 3000)
- * @param {string} options.host - Bind (default: '0.0.0.0')
- * @param {boolean} options.watch - Hot-reload habilitado (default: true)
- * @param {string} options.token - Token de autenticación (opcional)
- * @returns {Promise<http.Server>} - Servidor HTTP
  */
 export async function createLanServer(filePath, options = {}) {
   const {
@@ -45,7 +38,7 @@ export async function createLanServer(filePath, options = {}) {
   // Cache del último renderizado
   let cachedHtml = null;
   let cachedMtime = null;
-  let clients = []; // Clientes SSE conectados
+  let clients = [];
 
   /**
    * Renderiza el archivo (con caché si no cambió)
@@ -111,99 +104,104 @@ export async function createLanServer(filePath, options = {}) {
     return html.replace('</body>', `${script}\n</body>`);
   }
 
-  const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host}`);
-    
-    // SSE para hot-reload
-    if (url.pathname === '/events') {
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive'
-      });
-      res.write('data: connected\n\n');
-      clients.push(res);
-      req.on('close', () => {
-        clients = clients.filter(c => c !== res);
-      });
-      return;
-    }
-
-    // Auth check para todos los demás endpoints
-    if (!checkAuth(req, res)) return;
-
-    try {
-      // GET / → HTML renderizado
-      if (url.pathname === '/') {
-        let html = await renderFile('html');
-        html = injectHotReloadScript(html);
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(html);
-        return;
-      }
-
-      // GET /render?format=... → otros formatos
-      if (url.pathname === '/render') {
-        const format = url.searchParams.get('format') || 'html';
-        const validFormats = ['html', 'wikitext', 'xml', 'svg', 'python'];
+  const server = http.createServer((req, res) => {
+    // Manejar errores no capturados en el handler
+    const handleRequest = async () => {
+      try {
+        const url = new URL(req.url, `http://${req.headers.host}`);
         
-        if (!validFormats.includes(format)) {
-          res.writeHead(400, { 'Content-Type': 'text/plain' });
-          res.end(`Formato inválido. Usa: ${validFormats.join(', ')}`);
+        // SSE para hot-reload
+        if (url.pathname === '/events') {
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive'
+          });
+          res.write('data: connected\n\n');
+          clients.push(res);
+          req.on('close', () => {
+            clients = clients.filter(c => c !== res);
+          });
           return;
         }
-        
-        const content = await renderFile(format);
-        const contentType = format === 'html' ? 'text/html' : 
-                            format === 'xml' || format === 'svg' ? 'application/xml' :
-                            format === 'python' ? 'text/x-python' : 'text/plain';
-        
-        res.writeHead(200, { 'Content-Type': `${contentType}; charset=utf-8` });
-        res.end(content);
-        return;
-      }
 
-      // GET /api/json → AST + datos resueltos
-      if (url.pathname === '/api/json') {
-        const texto = fs.readFileSync(absolutePath, 'utf-8');
-        const basePath = path.dirname(absolutePath);
-        const LBScript = await getLBScript();
-        const json = LBScript.toJSON(texto, basePath);
-        
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(json, null, 2));
-        return;
-      }
+        // Auth check
+        if (!checkAuth(req, res)) return;
 
-      // 404
-      res.writeHead(404, { 'Content-Type': 'text/plain' });
-      res.end('Not found');
-    } catch (error) {
-      res.writeHead(500, { 'Content-Type': 'text/plain' });
-      res.end(`Error interno: ${error.message}`);
-    }
+        // GET / → HTML renderizado
+        if (url.pathname === '/') {
+          let html = await renderFile('html');
+          html = injectHotReloadScript(html);
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(html);
+          return;
+        }
+
+        // GET /render?format=... → otros formatos
+        if (url.pathname === '/render') {
+          const format = url.searchParams.get('format') || 'html';
+          const validFormats = ['html', 'wikitext', 'xml', 'svg', 'python'];
+          
+          if (!validFormats.includes(format)) {
+            res.writeHead(400, { 'Content-Type': 'text/plain' });
+            res.end(`Formato inválido. Usa: ${validFormats.join(', ')}`);
+            return;
+          }
+          
+          const content = await renderFile(format);
+          const contentType = format === 'html' ? 'text/html' : 
+                              format === 'xml' || format === 'svg' ? 'application/xml' :
+                              format === 'python' ? 'text/x-python' : 'text/plain';
+          
+          res.writeHead(200, { 'Content-Type': `${contentType}; charset=utf-8` });
+          res.end(content);
+          return;
+        }
+
+        // GET /api/json → AST + datos resueltos
+        if (url.pathname === '/api/json') {
+          const texto = fs.readFileSync(absolutePath, 'utf-8');
+          const basePath = path.dirname(absolutePath);
+          const LBScript = await getLBScript();
+          const json = LBScript.toJSON(texto, basePath);
+          
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(json, null, 2));
+          return;
+        }
+
+        // 404
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Not found');
+      } catch (error) {
+        console.error('[LB Script] Error en handler:', error);
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'text/plain' });
+        }
+        res.end(`Error interno: ${error.message}`);
+      }
+    };
+
+    handleRequest();
   });
 
   // Hot-reload: polling cada 1 segundo
   let watchInterval = null;
   if (watch) {
-    watchInterval = setInterval(async () => {
+    watchInterval = setInterval(() => {
       try {
         const stat = fs.statSync(absolutePath);
         if (cachedMtime && stat.mtimeMs !== cachedMtime) {
           cachedMtime = stat.mtimeMs;
-          cachedHtml = null; // Invalidar caché
+          cachedHtml = null;
           
-          // Notificar a todos los clientes SSE
           clients.forEach(client => {
             try { client.write('data: reload\n\n'); } catch (e) {}
           });
           
           console.log('[LB Script] 🔄 Archivo modificado, clientes notificados');
         }
-      } catch (e) {
-        // Archivo eliminado o inaccesible
-      }
+      } catch (e) {}
     }, 1000);
   }
 
@@ -230,7 +228,6 @@ export async function createLanServer(filePath, options = {}) {
       
       if (token) {
         console.log(`   🔒 Auth: Bearer token activo`);
-        console.log(`      Header: Authorization: Bearer ${token}`);
       }
       
       if (watch) {
@@ -242,6 +239,9 @@ export async function createLanServer(filePath, options = {}) {
       resolve(server);
     });
 
-    server.on('error', reject);
+    server.on('error', (err) => {
+      console.error('[LB Script] Error del servidor:', err);
+      reject(err);
+    });
   });
 }
