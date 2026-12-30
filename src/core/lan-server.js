@@ -9,6 +9,15 @@ import path from 'node:path';
 import os from 'node:os';
 import { render } from './renderer.js';
 
+// Import dinámico de LBScript (evita circular dependency)
+let LBScriptModule = null;
+async function getLBScript() {
+  if (!LBScriptModule) {
+    LBScriptModule = await import('../index.js');
+  }
+  return LBScriptModule;
+}
+
 /**
  * Crea y arranca un servidor LAN para servir archivos .lbsc renderizados.
  * @param {string} filePath - Ruta al archivo .lbsc
@@ -19,7 +28,7 @@ import { render } from './renderer.js';
  * @param {string} options.token - Token de autenticación (opcional)
  * @returns {Promise<http.Server>} - Servidor HTTP
  */
-export function createLanServer(filePath, options = {}) {
+export async function createLanServer(filePath, options = {}) {
   const {
     port = 3000,
     host = '0.0.0.0',
@@ -41,27 +50,26 @@ export function createLanServer(filePath, options = {}) {
   /**
    * Renderiza el archivo (con caché si no cambió)
    */
-  function renderFile(format = 'html') {
+  async function renderFile(format = 'html') {
     const stat = fs.statSync(absolutePath);
     
-    if (watch && cachedHtml && cachedMtime && stat.mtimeMs === cachedMtime) {
+    if (watch && cachedHtml && cachedMtime && stat.mtimeMs === cachedMtime && format === 'html') {
       return cachedHtml;
     }
 
     const texto = fs.readFileSync(absolutePath, 'utf-8');
     const basePath = path.dirname(absolutePath);
     
-    // Importar LBScript dinámicamente para evitar circular dependency
-    const { parse } = require('../index.js');
-    const { ast, resolvedData, config } = parse(texto, basePath);
-    const html = render(ast, resolvedData, config, format);
+    const LBScript = await getLBScript();
+    const { ast, resolvedData, config } = LBScript.parse(texto, basePath);
+    const result = render(ast, resolvedData, config, format);
     
     if (format === 'html' && watch) {
-      cachedHtml = html;
+      cachedHtml = result;
       cachedMtime = stat.mtimeMs;
     }
     
-    return html;
+    return result;
   }
 
   /**
@@ -103,7 +111,7 @@ export function createLanServer(filePath, options = {}) {
     return html.replace('</body>', `${script}\n</body>`);
   }
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     
     // SSE para hot-reload
@@ -124,57 +132,62 @@ export function createLanServer(filePath, options = {}) {
     // Auth check para todos los demás endpoints
     if (!checkAuth(req, res)) return;
 
-    // GET / → HTML renderizado
-    if (url.pathname === '/') {
-      let html = renderFile('html');
-      html = injectHotReloadScript(html);
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(html);
-      return;
-    }
-
-    // GET /render?format=... → otros formatos
-    if (url.pathname === '/render') {
-      const format = url.searchParams.get('format') || 'html';
-      const validFormats = ['html', 'wikitext', 'xml', 'svg', 'python'];
-      
-      if (!validFormats.includes(format)) {
-        res.writeHead(400, { 'Content-Type': 'text/plain' });
-        res.end(`Formato inválido. Usa: ${validFormats.join(', ')}`);
+    try {
+      // GET / → HTML renderizado
+      if (url.pathname === '/') {
+        let html = await renderFile('html');
+        html = injectHotReloadScript(html);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(html);
         return;
       }
-      
-      const content = renderFile(format);
-      const contentType = format === 'html' ? 'text/html' : 
-                          format === 'xml' || format === 'svg' ? 'application/xml' :
-                          format === 'python' ? 'text/x-python' : 'text/plain';
-      
-      res.writeHead(200, { 'Content-Type': `${contentType}; charset=utf-8` });
-      res.end(content);
-      return;
-    }
 
-    // GET /api/json → AST + datos resueltos
-    if (url.pathname === '/api/json') {
-      const texto = fs.readFileSync(absolutePath, 'utf-8');
-      const basePath = path.dirname(absolutePath);
-      const { parse } = require('../index.js');
-      const json = parse(texto, basePath);
-      
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(json, null, 2));
-      return;
-    }
+      // GET /render?format=... → otros formatos
+      if (url.pathname === '/render') {
+        const format = url.searchParams.get('format') || 'html';
+        const validFormats = ['html', 'wikitext', 'xml', 'svg', 'python'];
+        
+        if (!validFormats.includes(format)) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          res.end(`Formato inválido. Usa: ${validFormats.join(', ')}`);
+          return;
+        }
+        
+        const content = await renderFile(format);
+        const contentType = format === 'html' ? 'text/html' : 
+                            format === 'xml' || format === 'svg' ? 'application/xml' :
+                            format === 'python' ? 'text/x-python' : 'text/plain';
+        
+        res.writeHead(200, { 'Content-Type': `${contentType}; charset=utf-8` });
+        res.end(content);
+        return;
+      }
 
-    // 404
-    res.writeHead(404, { 'Content-Type': 'text/plain' });
-    res.end('Not found');
+      // GET /api/json → AST + datos resueltos
+      if (url.pathname === '/api/json') {
+        const texto = fs.readFileSync(absolutePath, 'utf-8');
+        const basePath = path.dirname(absolutePath);
+        const LBScript = await getLBScript();
+        const json = LBScript.toJSON(texto, basePath);
+        
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(json, null, 2));
+        return;
+      }
+
+      // 404
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not found');
+    } catch (error) {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end(`Error interno: ${error.message}`);
+    }
   });
 
   // Hot-reload: polling cada 1 segundo
   let watchInterval = null;
   if (watch) {
-    watchInterval = setInterval(() => {
+    watchInterval = setInterval(async () => {
       try {
         const stat = fs.statSync(absolutePath);
         if (cachedMtime && stat.mtimeMs !== cachedMtime) {
@@ -183,7 +196,7 @@ export function createLanServer(filePath, options = {}) {
           
           // Notificar a todos los clientes SSE
           clients.forEach(client => {
-            client.write('data: reload\n\n');
+            try { client.write('data: reload\n\n'); } catch (e) {}
           });
           
           console.log('[LB Script] 🔄 Archivo modificado, clientes notificados');
