@@ -1,0 +1,13 @@
+@dato {
+  "titulo": "  mi proyecto increíble  ",
+  "tags": ["python", "javascript", "rust"],
+  "nombre": "leonel"
+}
+
+@seccion {
+  Título: {{ upper(trim(dato.titulo)) }}
+  Nombre: {{ lower(dato.nombre) }}
+  Tags: {{ join(dato.tags, ", ") }}
+  Cantidad: {{ length(dato.tags) }}
+  Primeros dos: {{ join(slice(dato.tags, 0, 2), " - ") }}
+}
