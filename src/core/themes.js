@@ -25,6 +25,13 @@ export const themes = {
     code { background-color: #111111; color: #00ff00; padding: 2px 6px; border-radius: 0; border: 1px solid #00ff00; }
     pre { background-color: #111111; padding: 1rem; border: 1px solid #00ff00; overflow-x: auto; }
     h1, h2, h3 { color: #00ff00; text-transform: uppercase; border-bottom: 1px dashed #00ff00; }
+  `,
+  ssh: `
+    body { background-color: #0d1117; color: #39ff14; font-family: 'Courier New', monospace; line-height: 1.6; max-width: 800px; margin: 0 auto; padding: 2rem; }
+    a { color: #00ffff; text-decoration: underline; }
+    code, pre { background-color: #161b22; border: 1px solid #39ff14; color: #39ff14; padding: 1rem; border-radius: 4px; }
+    h1, h2, h3 { color: #39ff14; border-bottom: 1px dashed #39ff14; padding-bottom: 0.5rem; }
+    .ssh-banner { border: 1px solid #39ff14; padding: 1rem; margin-bottom: 1.5rem; background: #010409; font-size: 0.9rem; }
   `
 };
 
