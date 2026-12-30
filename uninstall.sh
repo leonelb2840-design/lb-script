@@ -21,4 +21,10 @@ if [ -f "$PREFIX/bin/lb-script" ]; then
   rm -rf "$PREFIX/lib/lb-script" "$PREFIX/bin/lb-script"
 fi
 
+# Limpiar cache residual de instalaciones fallidas
+if [ -d "$HOME/.cache/lb-script-install" ]; then
+  echo "   🧹 Limpiando cache residual..."
+  rm -rf "$HOME/.cache/lb-script-install"
+fi
+
 echo "✅ LB Script desinstalado correctamente"
