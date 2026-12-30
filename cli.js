@@ -1,22 +1,18 @@
 #!/usr/bin/env node
 
 /**
- * cli.js - Interfaz de línea de comandos para LB Script
- * Fase 4: Empaquetado y Developer Experience
- * 
- * Uso:
- *   node cli.js render ejemplo.lbsc
- *   node cli.js render ejemplo.lbsc --format wikitext
- *   node cli.js render ejemplo.lbsc --format xml
- *   node cli.js render ejemplo.lbsc --format svg
- *   node cli.js validate ejemplo.lbsc
- *   node cli.js tojson ejemplo.lbsc
- *   node cli.js tojson ejemplo.lbsc --output datos.json
+ * cli.js - Interfaz de línea de comandos para LB Script v1.1.0
+ * Incluye: render, validate, tojson, serve (LAN server)
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import LBScript from './src/index.js';
+
+// Detección: ¿instalado global o clonado local?
+const __self = fileURLToPath(import.meta.url);
+const CMD = __self.includes('node_modules') ? 'lb-script' : 'node cli.js';
 
 // Colores para la terminal
 const colors = {
@@ -35,23 +31,34 @@ function log(color, message) {
 function showHelp() {
   log(colors.cyan, '\n📖 LB Script CLI - Ayuda\n');
   log(colors.yellow, 'COMANDOS:');
-  console.log('  render <archivo>           Renderiza el archivo a HTML, Wikitext, XML o SVG');
+  console.log('  render <archivo>           Renderiza el archivo a HTML, Wikitext, XML, SVG o Python');
   console.log('  validate <archivo>         Valida la sintaxis del archivo');
   console.log('  tojson <archivo>           Exporta el AST y datos resueltos a JSON');
+  console.log('  topython <archivo>         Exporta los datos como diccionario Python');
+  console.log('  serve <archivo>            Inicia servidor LAN con hot-reload');
   console.log('  help                       Muestra esta ayuda\n');
   
-  log(colors.yellow, 'OPCIONES:');
-  console.log('  --format <html|wikitext|xml|svg>  Formato de salida (default: html)');
-  console.log('  --output <archivo>                Guarda el resultado en un archivo');
-  console.log('  --pretty                          Formatea el JSON con indentación\n');
+  log(colors.yellow, 'OPCIONES DE RENDER:');
+  console.log('  --format <html|wikitext|xml|svg|python>  Formato de salida (default: html)');
+  console.log('  --output <archivo>                       Guarda el resultado en un archivo');
+  console.log('  --pretty                                 Formatea el JSON con indentación\n');
+  
+  log(colors.yellow, 'OPCIONES DE SERVE:');
+  console.log('  --port <número>            Puerto del servidor (default: 3000)');
+  console.log('  --local                    Solo accesible desde localhost (127.0.0.1)');
+  console.log('  --token <valor>            Requiere autenticación Bearer');
+  console.log('  --no-reload                Desactiva hot-reload\n');
   
   log(colors.yellow, 'EJEMPLOS:');
-  console.log('  node cli.js render ejemplo.lbsc');
-  console.log('  node cli.js render ejemplo.lbsc --format wikitext');
-  console.log('  node cli.js render ejemplo.lbsc --format svg --output icono.svg');
-  console.log('  node cli.js render ejemplo.lbsc --output pagina.html');
-  console.log('  node cli.js validate ejemplo.lbsc');
-  console.log('  node cli.js tojson ejemplo.lbsc --output datos.json --pretty\n');
+  console.log(`  ${CMD} render ejemplo.lbsc`);
+  console.log(`  ${CMD} render ejemplo.lbsc --format wikitext`);
+  console.log(`  ${CMD} render ejemplo.lbsc --format svg --output icono.svg`);
+  console.log(`  ${CMD} render ejemplo.lbsc --format python --output script.py`);
+  console.log(`  ${CMD} validate ejemplo.lbsc`);
+  console.log(`  ${CMD} tojson ejemplo.lbsc --output datos.json --pretty`);
+  console.log(`  ${CMD} topython ejemplo.lbsc --output datos.py`);
+  console.log(`  ${CMD} serve ejemplo.lbsc --port 3000`);
+  console.log(`  ${CMD} serve ejemplo.lbsc --local --token mi_secreto\n`);
 }
 
 function parseArgs(args) {
@@ -60,7 +67,11 @@ function parseArgs(args) {
     file: null,
     format: 'html',
     output: null,
-    pretty: false
+    pretty: false,
+    port: 3000,
+    local: false,
+    token: null,
+    noReload: false
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -74,6 +85,16 @@ function parseArgs(args) {
       i++;
     } else if (arg === '--pretty') {
       result.pretty = true;
+    } else if (arg === '--port' && args[i + 1]) {
+      result.port = parseInt(args[i + 1], 10);
+      i++;
+    } else if (arg === '--local') {
+      result.local = true;
+    } else if (arg === '--token' && args[i + 1]) {
+      result.token = args[i + 1];
+      i++;
+    } else if (arg === '--no-reload') {
+      result.noReload = true;
     } else if (!result.command) {
       result.command = arg;
     } else if (!result.file) {
@@ -106,7 +127,7 @@ function main() {
     process.exit(1);
   }
 
-  // Verificar que el archivo existe
+  // Verificar que el archivo existe (excepto para help)
   if (!fs.existsSync(options.file)) {
     log(colors.red, `❌ Error: El archivo "${options.file}" no existe`);
     process.exit(1);
@@ -137,6 +158,8 @@ function main() {
           resultado = LBScript.renderToXML(texto, basePath);
         } else if (options.format === 'svg') {
           resultado = LBScript.renderToSVG(texto, basePath);
+        } else if (options.format === 'python') {
+          resultado = LBScript.renderToPython(texto, basePath);
         } else {
           resultado = LBScript.renderToHTML(texto, basePath);
         }
@@ -178,6 +201,37 @@ function main() {
           log(colors.green, `✅ JSON guardado en ${options.output}`);
         } else {
           console.log(jsonString);
+        }
+        break;
+
+      case 'topython':
+        log(colors.blue, `\n🐍 Exportando ${options.file} a Python...\n`);
+        
+        const pythonData = LBScript.toPython(texto, basePath);
+
+        if (options.output) {
+          fs.writeFileSync(options.output, pythonData);
+          log(colors.green, `✅ Python guardado en ${options.output}`);
+        } else {
+          console.log(pythonData);
+        }
+        break;
+
+      case 'serve':
+        log(colors.blue, `\n🌐 Iniciando servidor LAN...\n`);
+        
+        const { createLanServer } = await import('./src/core/lan-server.js');
+        
+        try {
+          await createLanServer(options.file, {
+            port: options.port,
+            host: options.local ? '127.0.0.1' : '0.0.0.0',
+            watch: !options.noReload,
+            token: options.token
+          });
+        } catch (error) {
+          log(colors.red, `❌ Error al iniciar servidor: ${error.message}`);
+          process.exit(1);
         }
         break;
 
