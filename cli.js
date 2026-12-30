@@ -167,6 +167,19 @@ async function main() {
         if (options.output) {
           fs.writeFileSync(options.output, resultado);
           log(colors.green, `✅ Resultado guardado en ${options.output}`);
+          
+          // Ejecutar hooks post-renderizado
+          const { parse } = LBScript;
+          const { config } = parse(texto, basePath);
+          
+          if (config && config.hooks) {
+            const { runHooks } = await import('./src/core/hooks.js');
+            runHooks('afterRender', config, { 
+              output: options.output,
+              format: options.format,
+              file: options.file
+            });
+          }
         } else {
           console.log(resultado);
         }
