@@ -340,6 +340,34 @@ try {
     }
   }
   console.log('');
+// ========================================
+  // 12. HOOKS POST-RENDERIZADO
+  // ========================================
+  console.log('🔧 12. HOOKS POST-RENDERIZADO:');
+  
+  const testFileHooks = path.join(__dirname, 'test-hooks.lbsc');
+  const hookOutput = path.join(__dirname, 'hook-output.txt');
+  
+  fs.writeFileSync(testFileHooks, `@config { "seguridad": "standard", "hooks": { "afterRender": "echo 'Hook ejecutado' > ${hookOutput}" } }\n@dato { "nombre": "Test" }\n@seccion { Hola {{ dato.nombre }} }`);
+  
+  try {
+    // Renderizar con hooks
+    const { execSync } = await import('node:child_process');
+    execSync(`node cli.js render ${testFileHooks} --output ${hookOutput}`, { 
+      encoding: 'utf-8', 
+      cwd: __dirname 
+    });
+    
+    // Verificar que el hook se ejecutó
+    const hookExecuted = fs.existsSync(hookOutput) && fs.readFileSync(hookOutput, 'utf-8').includes('Hook ejecutado');
+    check('Hook afterRender se ejecuta', hookExecuted, 'Hook ejecutado correctamente');
+  } catch (e) {
+    check('Hook afterRender se ejecuta', false, 'Error: ' + e.message);
+  } finally {
+    if (fs.existsSync(testFileHooks)) fs.unlinkSync(testFileHooks);
+    if (fs.existsSync(hookOutput)) fs.unlinkSync(hookOutput);
+  }
+  console.log('');
   // ========================================
   // RESUMEN FINAL
   // ========================================
