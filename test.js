@@ -416,7 +416,7 @@ try {
   
   if (passed === total) {
     console.log(`🎉 ¡TODAS LAS PRUEBAS PASARON! (${passed}/${total})`);
-    console.log('🚀 LB Script v1.1.0 está COMPLETAMENTE PULIDO Y BLINDADO');
+    console.log('🚀 LB Script está COMPLETAMENTE PULIDO Y BLINDADO');
   } else {
     console.log(`⚠️  ${passed}/${total} pruebas pasaron.`);
     console.log('❌ Fallaron:');
