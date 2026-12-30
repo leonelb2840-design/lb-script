@@ -1,6 +1,6 @@
 /**
  * renderer.js - API unificada de renderizado v1.1.0
- * Soporta: html, wikitext, xml, svg, python
+ * Soporta: html, wikitext, xml, svg, python + Temas CSS
  */
 
 import { replacePlaceholders } from './placeholder-replacer.js';
@@ -8,6 +8,7 @@ import { parseMarkdown } from './md-parser.js';
 import { exportToWikitext } from './wikitext-exporter.js';
 import { renderToXML } from './xml-renderer.js';
 import { renderToPython } from './python-renderer.js';
+import { getThemeCSS } from './themes.js';
 
 /**
  * Renderiza el AST completo a un formato de salida.
@@ -21,12 +22,30 @@ export function render(ast, resolvedData, config, format = 'html') {
   if (!ast || !ast.secciones) return '';
   let output = '';
 
-  // 1. Inyectar estilos si existen y el formato es HTML
-  if (format === 'html' && ast.estilos && ast.estilos.length > 0) {
-    const estilosResueltos = ast.estilos.map(estilo => 
-      replacePlaceholders(estilo, resolvedData, ast, config)
-    );
-    output += `<style>\n${estilosResueltos.join('\n')}\n</style>\n\n`;
+  // 1. Inyectar estilos y temas si el formato es HTML
+  if (format === 'html') {
+    let styleContent = '';
+
+    // Inyectar tema pre-hecho si existe en config
+    if (config.tema) {
+      const themeCSS = getThemeCSS(config.tema);
+      if (themeCSS) {
+        styleContent += themeCSS + '\n';
+      }
+    }
+
+    // Inyectar estilos personalizados del usuario
+    if (ast.estilos && ast.estilos.length > 0) {
+      const estilosResueltos = ast.estilos.map(estilo => 
+        replacePlaceholders(estilo, resolvedData, ast, config)
+      );
+      styleContent += estilosResueltos.join('\n');
+    }
+
+    // Escribir la etiqueta <style> solo si hay contenido
+    if (styleContent.trim()) {
+      output += `<style>\n${styleContent}\n</style>\n\n`;
+    }
   }
 
   // 2. Procesar cada sección según el formato
