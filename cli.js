@@ -2,7 +2,7 @@
 
 /**
  * cli.js - Interfaz de línea de comandos para LB Script v1.1.0
- * Incluye: render, validate, tojson, serve (LAN server)
+ * Incluye: render, validate, tojson, topython, serve (LAN server)
  */
 
 import fs from 'node:fs';
@@ -105,7 +105,7 @@ function parseArgs(args) {
   return result;
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   
   if (args.length === 0 || args[0] === 'help' || args[0] === '--help') {
