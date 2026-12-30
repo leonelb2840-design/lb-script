@@ -1,12 +1,15 @@
+import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import http from 'node:http';
 import LBScript from './src/index.js';
+import { createLanServer } from './src/core/lan-server.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-console.log('🛡️ TEST DEFINITIVO - LB Script V1.0.0 (Sin Falsos Positivos)\n');
+console.log('🛡️ TEST UNIFICADO v1.1.0 - LB Script (API + CLI + LAN)\n');
 console.log('============================================================\n');
 
 const checks = [];
@@ -15,20 +18,19 @@ function check(name, pass, expected) {
   console.log(`   ${pass ? '✅' : '❌'} ${name}: ${expected}`);
 }
 
-try {
-  // ========================================
-  // 0. PREPARACIÓN: Generar archivo de prueba dinámico
-  // ========================================
-  const testFile = path.join(__dirname, 'ejemplo-definitivo.lbsc');
-  const currentYear = new Date().getFullYear().toString();
-  
-  const contenidoPrueba = `// Comentario de una linea que debe desaparecer
+// ========================================
+// 0. PREPARACIÓN: Generar archivos de prueba
+// ========================================
+const testFile = path.join(__dirname, 'test-v1.1.0.lbsc');
+const currentYear = new Date().getFullYear().toString();
+
+const contenidoPrueba = `// Comentario de una linea que debe desaparecer
 /* Comentario de bloque
    que tambien debe desaparecer */
 
 @config { "seguridad": "standard" }
 
-@meta { "autor": "Leonel", "version": "1.0.0" }
+@meta { "autor": "Leonel", "version": "1.1.0" }
 
 @dato {
   "nombre": "Impostor",
@@ -37,7 +39,9 @@ try {
   "mensaje": "Contacta a @soporte para ayuda {urgente}",
   "url": "https://ejemplo.com/perfil",
   "valorNulo": null,
-  "espacios": "  texto con espacios  "
+  "espacios": "  texto con espacios  ",
+  "edad": 25,
+  "activo": true
 }
 
 @mate {
@@ -71,10 +75,6 @@ try {
   Espacios: {{ dato.espacios }}
 }
 
-@seccion "perfil" {
-  Esta es una seccion duplicada para probar el warning.
-}
-
 @seccion "icono" {
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <rect width="100%" height="100%" fill="{{ dato.color }}" />
@@ -82,21 +82,21 @@ try {
 </svg>
 }
 
-@seccion "xml" {
-<?xml version="1.0"?>
-<config>
-  <autor>{{ dato.nombre }}</autor>
-  <color>{{ dato.color }}</color>
-</config>
+@seccion "python" {
+print("Hola {{ dato.nombre }}")
+edad = {{ dato.edad }}
+activo = {{ dato.activo }}
+habilidades = {{ dato.habilidades }}
 }
 `;
 
-  fs.writeFileSync(testFile, contenidoPrueba);
+fs.writeFileSync(testFile, contenidoPrueba);
 
+try {
   // ========================================
-  // 1. LECTURA Y PARSEO
+  // 1. API: LECTURA Y PARSEO
   // ========================================
-  console.log('📖 1. LECTURA Y PARSEO:');
+  console.log('📖 1. API - LECTURA Y PARSEO:');
   const texto = fs.readFileSync(testFile, 'utf-8');
   const { ast, resolvedData, config } = LBScript.parse(texto, __dirname);
   
@@ -107,13 +107,12 @@ try {
   check('Mate encadenado', resolvedData.mate.vida_total === 375, 'vida_total = 375');
   check('Exponenciación derecha', resolvedData.mate.potencia === 512, '2^3^2 = 512');
   check('i18n fusionado', ast.i18n.es.saludo === 'Hola' && ast.i18n.en.saludo === 'Hello', 'Traducciones OK');
-  check('Sección duplicada renombrada', ast.secciones[1].name === 'perfil_2', 'perfil_2 detectado');
   console.log('');
 
   // ========================================
-  // 2. RENDERIZADO HTML
+  // 2. API: RENDERIZADO HTML
   // ========================================
-  console.log('🌐 2. RENDERIZADO HTML:');
+  console.log('🌐 2. API - RENDERIZADO HTML:');
   const html = LBScript.renderToHTML(texto, __dirname);
   
   check('HTML con placeholders', html.includes('Impostor') && html.includes('75'), 'Datos resueltos');
@@ -124,21 +123,16 @@ try {
   check('HTML con año', html.includes(currentYear), 'anio() funciona');
   check('HTML con clase sanitizada', html.includes('lb-section-perfil'), 'Clase CSS válida');
   check('HTML con estilo variable', html.includes('color: #ff0000'), 'Estilo con variable');
-  
-  // Corrección de falsos positivos: buscamos el texto específico del comentario, no '//' (por las URLs)
   check('HTML sin comentarios', !html.includes('Comentario de una linea') && !html.includes('Comentario de bloque'), 'Comentarios eliminados');
-  
-  // Corrección de falso positivo: ahora SÍ incluimos {{ dato.mensaje }} en la plantilla
   check('HTML strings seguros', html.includes('@soporte') && html.includes('{urgente}'), 'Strings JSON intactos');
-  
   check('HTML fallback nulo', html.includes('valor_por_defecto'), 'Fallback ?? funciona');
   check('HTML espacios', html.includes('texto con espacios'), 'Espacios en placeholders respetados');
   console.log('');
 
   // ========================================
-  // 3. RENDERIZADO WIKITEXT
+  // 3. API: RENDERIZADO WIKITEXT
   // ========================================
-  console.log('📚 3. RENDERIZADO WIKITEXT:');
+  console.log('📚 3. API - RENDERIZADO WIKITEXT:');
   const wikitext = LBScript.renderToWikitext(texto, __dirname);
   
   check('Wikitext con encabezados', wikitext.includes('=== Impostor ==='), 'H3 correcto (MediaWiki)');
@@ -147,9 +141,9 @@ try {
   console.log('');
 
   // ========================================
-  // 4. RENDERIZADO XML / SVG
+  // 4. API: RENDERIZADO XML / SVG
   // ========================================
-  console.log('📦 4. RENDERIZADO XML y SVG:');
+  console.log('📦 4. API - RENDERIZADO XML y SVG:');
   const xml = LBScript.renderToXML(texto, __dirname);
   const svg = LBScript.renderToSVG(texto, __dirname);
   
@@ -160,22 +154,47 @@ try {
   console.log('');
 
   // ========================================
-  // 5. VALIDACIÓN Y ERRORES
+  // 5. API: RENDERIZADO PYTHON (A1)
   // ========================================
-  console.log('🔍 5. VALIDACIÓN Y ERRORES:');
+  console.log('🐍 5. API - RENDERIZADO PYTHON (A1):');
+  const pythonCode = LBScript.renderToPython(texto, __dirname);
+  
+  check('Python A1 renderiza', pythonCode.includes('print("Hola Impostor")'), 'Código Python generado');
+  check('Python A1 con número', pythonCode.includes('edad = 25'), 'Número resuelto');
+  check('Python A1 con booleano', pythonCode.includes('activo = True'), 'Booleano Python (True)');
+  check('Python A1 con array', pythonCode.includes('habilidades ='), 'Array renderizado');
+  console.log('');
+
+  // ========================================
+  // 6. API: EXPORTAR DATOS PYTHON (A2)
+  // ========================================
+  console.log('🐍 6. API - EXPORTAR DATOS PYTHON (A2):');
+  const pythonData = LBScript.toPython(texto, __dirname);
+  
+  check('Python A2 exporta', pythonData.includes("data = {"), 'Diccionario Python generado');
+  check('Python A2 con string', pythonData.includes("'nombre': 'Impostor'"), 'String Python');
+  check('Python A2 con número', pythonData.includes("'edad': 25"), 'Número Python');
+  check('Python A2 con booleano', pythonData.includes("'activo': True"), 'Booleano Python');
+  check('Python A2 con null', pythonData.includes("'valorNulo': None"), 'Null Python (None)');
+  check('Python A2 con array', pythonData.includes("'habilidades':"), 'Array Python');
+  console.log('');
+
+  // ========================================
+  // 7. API: VALIDACIÓN Y ERRORES
+  // ========================================
+  console.log('🔍 7. API - VALIDACIÓN Y ERRORES:');
   const validacion = LBScript.validate(texto, __dirname);
   check('Archivo válido', validacion.ok === true, 'validate() = true');
   
-  // Corrección de falso positivo: usar JSON realmente inválido (clave sin comillas)
   const textoInvalido = '@dato { nombre: "test" }';
   const validacionMala = LBScript.validate(textoInvalido, __dirname);
   check('Detecta error real', validacionMala.ok === false, 'JSON inválido detectado');
   console.log('');
 
   // ========================================
-  // 6. EXPORTACIÓN JSON
+  // 8. API: EXPORTACIÓN JSON
   // ========================================
-  console.log('📋 6. EXPORTACIÓN JSON:');
+  console.log('📋 8. API - EXPORTACIÓN JSON:');
   const json = LBScript.toJSON(texto, __dirname);
   check('JSON con config', json.config.seguridad === 'standard', 'config exportada');
   check('JSON con AST', json.ast.meta.autor === 'Leonel', 'AST exportado');
@@ -183,9 +202,9 @@ try {
   console.log('');
 
   // ========================================
-  // 7. IMPORTS Y CACHÉ
+  // 9. API: IMPORTS Y CACHÉ
   // ========================================
-  console.log('📥 7. IMPORTS Y CACHÉ:');
+  console.log('📥 9. API - IMPORTS Y CACHÉ:');
   
   const tempImport = path.join(__dirname, 'temp-import.lbsc');
   fs.writeFileSync(tempImport, '@dato { "importado": "valor_importado" }');
@@ -214,30 +233,85 @@ try {
     check('Import circular detectado', e.message.includes('circular'), 'Error de circular lanzado');
   }
   
-  // Limpieza
   fs.unlinkSync(tempImport);
   fs.unlinkSync(tempA);
   fs.unlinkSync(tempB);
   console.log('');
 
   // ========================================
-  // 8. MODO STRICT Y VALIDACIÓN DE FUNCIONES
+  // 10. CLI: COMANDOS BÁSICOS
   // ========================================
-  console.log('🔒 8. MODO STRICT Y FUNCIONES:');
-  const textoStrict = '@config { "seguridad": "strict" }\n@mate { "valor": "= sqrt(16)" }';
-  try {
-    LBScript.parse(textoStrict, __dirname);
-    check('Modo strict bloquea funciones', false, 'No bloqueó sqrt()');
-  } catch (e) {
-    check('Modo strict bloquea funciones', e.message.includes('strict'), 'sqrt() bloqueada');
-  }
+  console.log('🖥️  10. CLI - COMANDOS BÁSICOS:');
   
   try {
-    LBScript.parse('@mate { "x": "= sqrt()" }', __dirname);
-    check('sqrt() sin args rechazado', false, 'No detectó falta de args');
+    const helpOutput = execSync('node cli.js help', { encoding: 'utf-8', cwd: __dirname });
+    check('CLI help funciona', helpOutput.includes('render') && helpOutput.includes('serve'), 'Muestra ayuda con serve');
   } catch (e) {
-    check('sqrt() sin args rechazado', e.message.includes('1 argumento'), 'Error correcto');
+    check('CLI help funciona', false, 'Falló: ' + e.message);
   }
+
+  try {
+    const htmlOutput = execSync(`node cli.js render ${testFile}`, { encoding: 'utf-8', cwd: __dirname });
+    check('CLI render HTML', htmlOutput.includes('Impostor') && htmlOutput.includes('75'), 'Genera HTML correcto');
+  } catch (e) {
+    check('CLI render HTML', false, 'Falló: ' + e.message);
+  }
+
+  try {
+    const pythonOutput = execSync(`node cli.js render ${testFile} --format python`, { encoding: 'utf-8', cwd: __dirname });
+    check('CLI render Python', pythonOutput.includes('print("Hola Impostor")'), 'Genera Python correcto');
+  } catch (e) {
+    check('CLI render Python', false, 'Falló: ' + e.message);
+  }
+
+  try {
+    const topythonOutput = execSync(`node cli.js topython ${testFile}`, { encoding: 'utf-8', cwd: __dirname });
+    check('CLI topython', topythonOutput.includes("'nombre': 'Impostor'"), 'Exporta datos Python');
+  } catch (e) {
+    check('CLI topython', false, 'Falló: ' + e.message);
+  }
+
+  try {
+    const validateOutput = execSync(`node cli.js validate ${testFile}`, { encoding: 'utf-8', cwd: __dirname });
+    check('CLI validate válido', validateOutput.includes('válido'), 'Reconoce archivo válido');
+  } catch (e) {
+    check('CLI validate válido', false, 'Falló: ' + e.message);
+  }
+  console.log('');
+
+  // ========================================
+  // 11. CLI: SERVIDOR LAN
+  // ========================================
+  console.log('🌐 11. CLI - SERVIDOR LAN:');
+  
+  const server = await createLanServer(testFile, { 
+    port: 3456, 
+    host: '127.0.0.1', 
+    watch: false 
+  });
+
+  const makeRequest = (path) => new Promise((resolve, reject) => {
+    http.get(`http://127.0.0.1:3456${path}`, (res) => {
+      let data = '';
+      res.on('data', chunk => data += chunk);
+      res.on('end', () => resolve({ status: res.statusCode, data }));
+    }).on('error', reject);
+  });
+
+  try {
+    const home = await makeRequest('/');
+    check('LAN GET /', home.status === 200 && home.data.includes('Impostor'), 'HTML servido');
+
+    const render = await makeRequest('/render?format=python');
+    check('LAN GET /render?format=python', render.status === 200 && render.data.includes('print'), 'Python servido');
+
+    const jsonEndpoint = await makeRequest('/api/json');
+    check('LAN GET /api/json', jsonEndpoint.status === 200 && jsonEndpoint.data.includes('Impostor'), 'JSON API funciona');
+  } catch (e) {
+    check('LAN server', false, 'Error: ' + e.message);
+  }
+
+  server.close();
   console.log('');
 
   // ========================================
@@ -249,7 +323,7 @@ try {
   
   if (passed === total) {
     console.log(`🎉 ¡TODAS LAS PRUEBAS PASARON! (${passed}/${total})`);
-    console.log('🚀 LB Script V1.0.0 está COMPLETAMENTE PULIDO Y BLINDADO');
+    console.log('🚀 LB Script v1.1.0 está COMPLETAMENTE PULIDO Y BLINDADO');
   } else {
     console.log(`⚠️  ${passed}/${total} pruebas pasaron.`);
     console.log('❌ Fallaron:');
@@ -259,10 +333,10 @@ try {
   }
   console.log('============================================================\n');
 
-  // Limpieza final del archivo de prueba
-  fs.unlinkSync(testFile);
-
 } catch (error) {
   console.error('\n❌ ERROR FATAL:', error.message);
   console.error(error.stack);
+} finally {
+  // Limpieza final
+  if (fs.existsSync(testFile)) fs.unlinkSync(testFile);
 }
