@@ -82,6 +82,14 @@ const contenidoPrueba = `// Comentario de una linea que debe desaparecer
 </svg>
 }
 
+@seccion "xml" {
+<?xml version="1.0"?>
+<config>
+  <autor>{{ dato.nombre }}</autor>
+  <color>{{ dato.color }}</color>
+</config>
+}
+
 @seccion "python" {
 print("Hola {{ dato.nombre }}")
 edad = {{ dato.edad }}
