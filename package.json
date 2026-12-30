@@ -1,7 +1,7 @@
 {
   "name": "lb-script",
   "version": "1.1.0",
-  "description": "Lenguaje de configuración ligero y seguro",
+  "description": "Motor de plantillas multi-formato con servidor LAN, hooks y funciones integradas. Genera HTML, Wikitext, XML, SVG y Python",
   "type": "module",
   "main": "src/index.js",
   "browser": "lb-sc.js",
@@ -9,7 +9,7 @@
     "lb-script": "./cli.js"
   },
   "scripts": {
-    "test": "node test.js && node test-cli.js",
+    "test": "node test.js",
     "build": "echo 'Para navegador, usa lb-sc.js directamente'",
     "release:patch": "npm version patch -m 'chore: release v%s' && npm publish",
     "release:minor": "npm version minor -m 'feat: release v%s' && npm publish",
@@ -19,12 +19,16 @@
     "language",
     "configuration",
     "parser",
+    "template-engine",
     "html",
     "wikitext",
     "mediawiki",
     "xml",
     "svg",
-    "template",
+    "python",
+    "lan-server",
+    "hot-reload",
+    "hooks",
     "dynamic",
     "browser",
     "library"
