@@ -14,7 +14,7 @@ LB Script permite personalizar elementos del lenguaje mientras mantiene reglas e
 
 **Ejemplo de personalización:**
 ```lbsc
-#config { "simbolo": "#" }
+@config { "simbolo": "#" }
 
 #dato {
   "nombre": "Impostor",
