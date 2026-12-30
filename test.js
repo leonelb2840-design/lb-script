@@ -368,6 +368,45 @@ try {
     if (fs.existsSync(hookOutput)) fs.unlinkSync(hookOutput);
   }
   console.log('');
+// ========================================
+  // 13. TEMAS CSS PRE-HECHOS
+  // ========================================
+  console.log('🎨 13. TEMAS CSS:');
+  const testFileTheme = path.join(__dirname, 'test-theme.lbsc');
+  fs.writeFileSync(testFileTheme, `@config { "tema": "dark" }\n@seccion { Hola Mundo }`);
+  
+  try {
+    const htmlTheme = LBScript.renderToHTML(fs.readFileSync(testFileTheme, 'utf-8'), __dirname);
+    check('Tema dark inyectado', htmlTheme.includes('background-color: #1e1e1e'), 'CSS dark mode presente');
+    
+    // Probar tema inexistente para asegurar que no rompe nada
+    const testFileBadTheme = path.join(__dirname, 'test-bad-theme.lbsc');
+    fs.writeFileSync(testFileBadTheme, `@config { "tema": "inexistente" }\n@seccion { Hola }`);
+    const htmlBadTheme = LBScript.renderToHTML(fs.readFileSync(testFileBadTheme, 'utf-8'), __dirname);
+    check('Tema inexistente ignorado', !htmlBadTheme.includes('undefined') && htmlBadTheme.includes('Hola'), 'No rompe con tema inválido');
+    fs.unlinkSync(testFileBadTheme);
+  } catch (e) {
+    check('Temas CSS', false, 'Error: ' + e.message);
+  } finally {
+    if (fs.existsSync(testFileTheme)) fs.unlinkSync(testFileTheme);
+  }
+  console.log('');
+
+  // ========================================
+  // 14. CLI STATS
+  // ========================================
+  console.log('📊 14. CLI STATS:');
+  try {
+    // Reutilizamos el testFile principal que ya tiene datos, placeholders e imports
+    const statsOutput = execSync(`node cli.js stats ${testFile}`, { encoding: 'utf-8', cwd: __dirname });
+    check('CLI stats muestra líneas', statsOutput.includes('Líneas:'), 'Muestra métricas de líneas');
+    check('CLI stats muestra bloques', statsOutput.includes('Bloques:'), 'Muestra métricas de bloques');
+    check('CLI stats muestra placeholders', statsOutput.includes('Placeholders:'), 'Muestra métricas de placeholders');
+    check('CLI stats muestra tiempo', statsOutput.includes('Tiempo de render:'), 'Muestra tiempo de renderizado');
+  } catch (e) {
+    check('CLI stats', false, 'Error: ' + e.message);
+  }
+  console.log('');
   // ========================================
   // RESUMEN FINAL
   // ========================================
