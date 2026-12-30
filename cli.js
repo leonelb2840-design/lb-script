@@ -2,7 +2,7 @@
 
 /**
  * cli.js - Interfaz de línea de comandos para LB Script v1.1.0
- * Incluye: render, validate, tojson, topython, serve (LAN server)
+ * Incluye: render, validate, tojson, topython, serve, stats
  */
 
 import fs from 'node:fs';
@@ -36,6 +36,7 @@ function showHelp() {
   console.log('  tojson <archivo>           Exporta el AST y datos resueltos a JSON');
   console.log('  topython <archivo>         Exporta los datos como diccionario Python');
   console.log('  serve <archivo>            Inicia servidor LAN con hot-reload');
+  console.log('  stats <archivo>            Muestra estadísticas y métricas del archivo');
   console.log('  help                       Muestra esta ayuda\n');
   
   log(colors.yellow, 'OPCIONES DE RENDER:');
@@ -58,7 +59,8 @@ function showHelp() {
   console.log(`  ${CMD} tojson ejemplo.lbsc --output datos.json --pretty`);
   console.log(`  ${CMD} topython ejemplo.lbsc --output datos.py`);
   console.log(`  ${CMD} serve ejemplo.lbsc --port 3000`);
-  console.log(`  ${CMD} serve ejemplo.lbsc --local --token mi_secreto\n`);
+  console.log(`  ${CMD} serve ejemplo.lbsc --local --token mi_secreto`);
+  console.log(`  ${CMD} stats ejemplo.lbsc\n`);
 }
 
 function parseArgs(args) {
@@ -169,8 +171,7 @@ async function main() {
           log(colors.green, `✅ Resultado guardado en ${options.output}`);
           
           // Ejecutar hooks post-renderizado
-          const { parse } = LBScript;
-          const { config } = parse(texto, basePath);
+          const { config } = LBScript.parse(texto, basePath);
           
           if (config && config.hooks) {
             const { runHooks } = await import('./src/core/hooks.js');
@@ -246,6 +247,36 @@ async function main() {
           log(colors.red, `❌ Error al iniciar servidor: ${error.message}`);
           process.exit(1);
         }
+        break;
+
+      case 'stats':
+        log(colors.blue, `\n📊 Estadísticas de ${options.file}:\n`);
+
+        const lines = texto.split('\n').length;
+        const sizeBytes = Buffer.byteLength(texto, 'utf-8');
+        const sizeKB = (sizeBytes / 1024).toFixed(2);
+
+        // Contar bloques (líneas que empiezan con @)
+        const blocks = (texto.match(/^@[a-zA-Z]+/gm) || []).length;
+
+        // Contar placeholders {{ ... }}
+        const placeholders = (texto.match(/\{\{.*?\}\}/g) || []).length;
+
+        // Contar imports
+        const imports = (texto.match(/^@import/gm) || []).length;
+
+        // Medir tiempo de render
+        const start = performance.now();
+        LBScript.renderToHTML(texto, basePath);
+        const end = performance.now();
+        const renderTime = (end - start).toFixed(2);
+
+        console.log(`   📏 Líneas: ${lines}`);
+        console.log(`   📦 Bloques: ${blocks}`);
+        console.log(`   📍 Placeholders: ${placeholders}`);
+        console.log(`   📥 Imports: ${imports}`);
+        console.log(`   💾 Tamaño: ${sizeKB} KB`);
+        console.log(`   ⏱️  Tiempo de render: ${renderTime} ms\n`);
         break;
 
       default:
