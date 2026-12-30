@@ -13,7 +13,8 @@ import { render } from './renderer.js';
 let LBScriptModule = null;
 async function getLBScript() {
   if (!LBScriptModule) {
-    LBScriptModule = await import('../index.js');
+    const mod = await import('../index.js');
+    LBScriptModule = mod.LBScript || mod.default;
   }
   return LBScriptModule;
 }
