@@ -1,5 +1,5 @@
 /**
- * lb-sc.js - Versión de navegador de LB Script v1.1.0
+ * lb-sc.js - Versión de navegador de LB Script
  * Incluye: fetch para @import, renderToDOM, autoRender, y todos los formatos
  */
 
