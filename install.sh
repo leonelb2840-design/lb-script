@@ -13,6 +13,10 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
+# Directorio temporal dentro del home (más confiable en Android)
+TMP_DIR="$HOME/.cache/lb-script-install"
+mkdir -p "$TMP_DIR"
+
 echo "${CYAN}🛡️  LB Script Installer v1.1.0${NC}"
 echo "========================================"
 echo ""
@@ -26,7 +30,6 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-# Verificar versión de Node (extrae el número mayor)
 NODE_MAJOR=$(node -v | sed 's/v//' | cut -d. -f1)
 if [ "$NODE_MAJOR" -lt 18 ]; then
   echo "${RED}❌ Error: Node.js >= 18.0.0 requerido (tienes v$(node -v))${NC}"
@@ -34,7 +37,7 @@ if [ "$NODE_MAJOR" -lt 18 ]; then
 fi
 echo "${GREEN}✅ Node.js $(node -v) detectado${NC}"
 
-# 2. Detección de instalaciones previas y conflictos
+# 2. Detección de instalaciones previas
 CONFLICTO=""
 if [ -f "$HOME/.local/bin/lb-script" ] || [ -f "${PREFIX:-}/bin/lb-script" ]; then
   CONFLICTO="curl"
@@ -48,14 +51,12 @@ if command -v npm >/dev/null 2>&1; then
   fi
 fi
 
-# Manejo de conflictos (Interactivo o Forzado)
 FORCE=false
 for arg in "$@"; do
   if [ "$arg" = "--force" ] || [ "$arg" = "-f" ]; then FORCE=true; fi
 done
 
 if [ -n "$CONFLICTO" ] && [ "$FORCE" = false ]; then
-  # Si es interactivo (terminal real), preguntar. Si es pipe (curl|sh), forzar.
   if [ -t 0 ]; then
     echo "${YELLOW}¿Deseas desinstalar la versión anterior? (s/n) [s]:${NC}"
     read -r respuesta
@@ -77,7 +78,7 @@ if [ -n "$CONFLICTO" ] && [ "$FORCE" = false ]; then
   fi
 fi
 
-# 3. Detectar SO y rutas de instalación
+# 3. Detectar SO y rutas
 if [ -d "/data/data/com.termux" ]; then
   INSTALL_DIR="${PREFIX}/lib/lb-script"
   BIN_DIR="${PREFIX}/bin"
@@ -92,7 +93,6 @@ else
   echo "${CYAN}🐧 Detectado: Linux${NC}"
 fi
 
-# Verificar que BIN_DIR esté en PATH (solo Linux/macOS)
 if [ "$BIN_DIR" != "${PREFIX}/bin" ]; then
   case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
@@ -107,38 +107,36 @@ fi
 mkdir -p "$INSTALL_DIR"
 mkdir -p "$BIN_DIR"
 
-# 5. Descargar el repositorio
+# 5. Descargar
 REPO_URL="https://codeberg.org/leonelb2840-design/lb-script"
 ARCHIVE_URL="$REPO_URL/archive/v1.1.0.tar.gz"
 
 echo "${CYAN}📦 Descargando LB Script v1.1.0...${NC}"
 
 if command -v curl >/dev/null 2>&1; then
-  curl -fsSL "$ARCHIVE_URL" -o /tmp/lb-script.tar.gz
+  curl -fsSL "$ARCHIVE_URL" -o "$TMP_DIR/lb-script.tar.gz"
 elif command -v wget >/dev/null 2>&1; then
-  wget -q "$ARCHIVE_URL" -O /tmp/lb-script.tar.gz
+  wget -q "$ARCHIVE_URL" -O "$TMP_DIR/lb-script.tar.gz"
 else
-  echo "${RED}❌ Error: curl o wget requerido para la descarga${NC}"
+  echo "${RED}❌ Error: curl o wget requerido${NC}"
   exit 1
 fi
 
 # 6. Extraer e instalar
 echo "${CYAN}📂 Extrayendo e instalando...${NC}"
-tar -xzf /tmp/lb-script.tar.gz -C /tmp/
+tar -xzf "$TMP_DIR/lb-script.tar.gz" -C "$TMP_DIR/"
 
-# Limpiar destino anterior y copiar nuevos archivos
 rm -rf "$INSTALL_DIR"/*
-# Codeberg extrae en lb-script-1.1.0/
-cp -r /tmp/lb-script-1.1.0/* "$INSTALL_DIR/"
+cp -r "$TMP_DIR/lb-script-1.1.0"/* "$INSTALL_DIR/"
 
-# Limpieza de temporales
-rm -rf /tmp/lb-script.tar.gz /tmp/lb-script-1.1.0
+# Limpieza
+rm -rf "$TMP_DIR"
 
-# 7. Crear enlace simbólico y permisos
+# 7. Enlace simbólico
 ln -sf "$INSTALL_DIR/cli.js" "$BIN_DIR/lb-script"
 chmod +x "$INSTALL_DIR/cli.js"
 
-# 8. Verificación final
+# 8. Verificación
 echo ""
 echo "${GREEN}========================================${NC}"
 echo "${GREEN}✅ LB Script v1.1.0 instalado correctamente${NC}"
