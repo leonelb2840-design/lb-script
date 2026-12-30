@@ -1,13 +1,17 @@
+@config {
+  "seguridad": "standard",
+  "hooks": {
+    "afterRender": "echo '✅ Archivo generado con éxito' && ls -lh {{ output }}"
+  }
+}
+
 @dato {
-  "titulo": "  mi proyecto increíble  ",
-  "tags": ["python", "javascript", "rust"],
-  "nombre": "leonel"
+  "titulo": "Prueba de Hooks",
+  "contenido": "Este archivo ejecutará un hook después de renderizarse"
 }
 
 @seccion {
-  Título: {{ upper(trim(dato.titulo)) }}
-  Nombre: {{ lower(dato.nombre) }}
-  Tags: {{ join(dato.tags, ", ") }}
-  Cantidad: {{ length(dato.tags) }}
-  Primeros dos: {{ join(slice(dato.tags, 0, 2), " - ") }}
+  ## {{ dato.titulo }}
+  
+  {{ dato.contenido }}
 }
